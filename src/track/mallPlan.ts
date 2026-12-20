@@ -1,7 +1,7 @@
 /**
  * Scenery plan for an indoor shopping mall (Palm Plaza, `scenery.mall`): where the building's walls and their gates are,
- * how far the upper-floor slabs and the parking deck reach, and where the palm planters, the parked cars, the lamp posts
- * and the garage gates stand (with their collision shapes). Pure TypeScript, deterministic (seeded), used by both the
+ * how far the upper-floor slabs and the parking deck reach, and where the palm planters, the parked cars and the lamp posts
+ * stand (with their collision shapes). Pure TypeScript, deterministic (seeded), used by both the
  * simulation (colliders), the renderer (src/render/env/mall.ts, mallShell.ts) and the tests (nothing may clip a road).
  *
  * The usual planner (trees, houses, grandstands...) is skipped on a mall track; this one runs instead (see sceneryPlan.ts).
@@ -9,7 +9,7 @@
  * boxes. Things stand on the floor of the road they belong to (its height), never on the terrain blend.
  */
 import type { Track, TrackSample } from '../sim/track';
-import type { CarDef } from './hazardTypes';
+
 import type { Collider, Placement, Site } from './sceneryPlan';
 
 /** A palm tree in a round planter (solid planter). */
@@ -17,13 +17,6 @@ export type PalmItem = Placement;
 /** A parked car (solid box), nose to the road. `color` is an index into the renderer's car palette. */
 export interface ParkedCarItem extends Placement {
   color: number;
-}
-/** A garage gate beside the road where the deck's moving cars come and go (solid box). */
-export interface GarageItem extends Placement {
-  /** Size: w along the road, d across it (away from the road), h tall. */
-  w: number;
-  d: number;
-  h: number;
 }
 /** A lamp post on the parking deck (solid thin pole). */
 export type LampItem = Placement;
@@ -58,7 +51,6 @@ export interface MallShellPlan {
 export interface MallPlan {
   palms: PalmItem[];
   parkedCars: ParkedCarItem[];
-  garages: GarageItem[];
   lamps: LampItem[];
   shell: MallShellPlan;
 }
@@ -69,10 +61,6 @@ const PALM_STEP = 34;
 /** Parked car half size (m): across, along its length. */
 export const PARKED_HW = 1.0;
 export const PARKED_HD = 2.3;
-/** Garage gate size (m): along the road, across it, height. */
-export const GARAGE_W = 9;
-export const GARAGE_D = 7;
-export const GARAGE_H = 4.2;
 /** Roof height above the upper floor (m). */
 export const ROOF_ABOVE_UPPER = 17;
 /** Widest an upper-floor slab reaches from the road centre (m), and the parking deck. */
@@ -190,7 +178,7 @@ export function planMall(site: Site, track: Track, _h: (x: number, z: number) =>
   const def = track.def;
   const mall = def.scenery.mall!;
   const shell = planMallShell(track);
-  const out: MallPlan = { palms: [], parkedCars: [], garages: [], lamps: [], shell };
+  const out: MallPlan = { palms: [], parkedCars: [], lamps: [], shell };
   const outer = def.width / 2 + def.offroadWidth;
   const clearance = outer + 1.6; // what the scenery test asks for (outer + 1.5), plus a hair
   const S = track.samples;
@@ -213,24 +201,6 @@ export function planMall(site: Site, track: Track, _h: (x: number, z: number) =>
     const sp = spanAt.get(i);
     return !sp || (d < 0 ? -d + r < sp.left : d + r < sp.right);
   };
-
-  // Garage gates first (they reserve the car stretches' ends): one where each car comes out, one where it goes in.
-  const lanes = (def.hazards ?? []).filter((hz): hz is CarDef => hz.kind === 'car');
-  for (const l of lanes) {
-    const s0 = track.sAt(l.from);
-    const s1 = track.sAt(l.to);
-    const ends: [number, number, number][] = l.dir > 0 ? [[s0, l.sides[0], -1], [s1, l.sides[l.sides.length - 1], 1]] : [[s1, l.sides[0], 1], [s0, l.sides[l.sides.length - 1], -1]];
-    for (const [s, side, back] of ends) {
-      // The gate stands just beyond the parapet (2 m), set back a little behind the point where the car leaves / joins the road.
-      const p = track.pointAt(s + back * 2, side * (outer + 2 + GARAGE_D / 2));
-      const smp = S[p.index];
-      const rotY = smp.heading;
-      const c = box(p.x, p.z, smp.y, GARAGE_D / 2, GARAGE_W / 2, rotY, GARAGE_H);
-      solidOf(c);
-      site.reserve(p.x, p.z, Math.hypot(GARAGE_W, GARAGE_D) / 2);
-      out.garages.push({ x: p.x, z: p.z, y: smp.y, scale: 1, rotationY: rotY, seed: seed(), solid: true, collider: c, w: GARAGE_W, d: GARAGE_D, h: GARAGE_H });
-    }
-  }
 
   // Palms in planters along the road, both sides, a few metres beyond the railing, on the road's floor. None on the
   // escalators or the spiral (open atrium / a ramp in the air) and only where the floor is there (slab spans).
@@ -272,7 +242,6 @@ export function planMall(site: Site, track: Track, _h: (x: number, z: number) =>
   // Parking deck: rows of parked cars beside the road (nose to it), and lamp posts.
   const deckS0 = track.sAt(mall.deck.from);
   const deckS1 = track.sAt(mall.deck.to);
-  const nearGate = (x: number, z: number, r: number) => out.garages.some((g) => Math.hypot(g.x - x, g.z - z) < r + 7);
   for (let i = 0; i < S.length; i += 2) {
     const p = S[i];
     if (!inRange(p.s, mall.deck.from, mall.deck.to) || track.deltaS(deckS0, p.s) < 8 || track.deltaS(p.s, deckS1) < 8) continue;
@@ -281,7 +250,7 @@ export function planMall(site: Site, track: Track, _h: (x: number, z: number) =>
       for (const lat of [clearance + 4.5, clearance + 10.5]) {
         if (rnd() < 0.35) continue;
         const [x, z] = at(p, side * lat);
-        if (!free(x, z, PARKED_HD) || nearGate(x, z, PARKED_HD) || !onSlab(i, side * lat, PARKED_HD + 0.5)) continue;
+        if (!free(x, z, PARKED_HD) || !onSlab(i, side * lat, PARKED_HD + 0.5)) continue;
         const rotY = p.heading + Math.PI / 2;
         const c = box(x, z, p.y, PARKED_HW, PARKED_HD, rotY, 1.5);
         solidOf(c);
@@ -292,7 +261,7 @@ export function planMall(site: Site, track: Track, _h: (x: number, z: number) =>
     if (i % 12 === 0) {
       for (const side of [-1, 1]) {
         const [x, z] = at(p, side * (clearance + 1.2));
-        if (!free(x, z, 0.3) || nearGate(x, z, 0.3)) continue;
+        if (!free(x, z, 0.3)) continue;
         const c = circle(x, z, p.y, 0.3, 7);
         solidOf(c);
         out.lamps.push({ x, z, y: p.y, scale: 1, rotationY: p.heading, seed: seed(), solid: true, collider: c });
