@@ -22,8 +22,13 @@ web page. There's no app to install. All names, art and sounds are original.
 
 All audio is generated in code with the Web Audio API (no sound files). It lives in `src/audio/`:
 engine loops per kart, about 35 one-shot effects, a looping tune per track (plus lobby and results),
-and a master limiter so four karts never clip. Browsers only allow sound after you interact, so it
-starts on your first key press or click.
+a compressor on the effects and a light master limiter, so 12 karts never clip and the music is not pumped.
+Browsers only allow sound after you interact, so it starts on your first key press or click.
+
+**Priorities** (`src/audio/mixer.ts`): the music never drops out; the race sounds and each player's own kart
+(engine, drift, boost, items, being hit) always play; computer drivers' sounds come last: only from bots near a
+player, quieter with distance, at most 4 at once, the same sound at most every 0.35 s, and the farthest goes first.
+Bots make no small chatter at all (hops, drift sparks, item pick-ups, laps).
 
 * **M** mutes (remembered on this computer), **[** and **]** lower/raise the music volume.
 * Which sound plays for which game event: `src/audio/mapping.ts`. The sounds themselves: `synth.ts`.

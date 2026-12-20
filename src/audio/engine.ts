@@ -1,32 +1,37 @@
 /**
  * AudioEngine: owns the one AudioContext and wires everything together.
  *
- *   engine voices --> engineBus --\
- *   one-shot sounds -> sfxBus -----+--> master --> compressor --> speakers
- *   music ----------> musicBus ----/
+ *   engine voices ------> engineBus --\
+ *   player/race one-shots -> sfxBus ---+--> fx compressor --\
+ *   bots' one-shots ------> otherBus --/                    +--> master --> limiter --> speakers
+ *   music ---------------------------------> musicBus -----/
+ *
+ * PRIORITIES (the "sounds cut out with 12 racers" fix, see mixer.ts): the music has its own path, so the effects'
+ * compressor (which squeezes busy moments) never pulls the music down; the final limiter only catches real peaks
+ * (high threshold), so it does not pump either. One-shots go through a priority mixer: race and player sounds
+ * first, bots' sounds on a small budget, quieter, rate-limited and the first to be dropped.
  *
  * Browsers refuse to make sound until the user has interacted with the page,
  * so the AudioContext is created on the first key press / click / gamepad
  * button. Until then (and if Web Audio is missing) every method does nothing.
  */
 import { botEngineGain, countdownCue, engineParams, planVoices, soundsForEvent, type Cue, type KartAudioState, type MapContext, type SoundId, type VoiceKind } from './mapping';
+import { OneShotPlayer } from './mixer';
 import { KartVoice, LiteVoice, PackRumble, type EngineVoice } from './kartVoice';
 import { SampleBank } from './samples';
 import { notesBetween, stepSeconds, swingOffset, type Song } from './sequencer';
 import { SONGS, type MusicId } from './songs';
-import { musicNote, SYNTHS, type SynthEnv } from './synth';
+import { musicNote, type SynthEnv } from './synth';
 import type { WorldEvent } from '../sim/world';
 
 const MUTE_KEY = 'tiltkart.muted';
 const MUSIC_VOL_KEY = 'tiltkart.musicVol';
-/** Default bus levels. */
-const LEVELS = { engine: 0.26, sfx: 0.85, music: 0.62 };
+/** Default bus levels (`other` = bots' one-shots, on top of their own lower gains). */
+const LEVELS = { engine: 0.26, sfx: 0.85, other: 0.6, music: 0.62 };
 /** Engine voices are updated this often (s), not every frame: 30 Hz is plenty for smooth pitch glides. */
 const VOICE_UPDATE_PERIOD = 1 / 30;
 /** Bot voice assignment (who is nearest to a human) is re-evaluated this often (s). */
 const VOICE_PLAN_PERIOD = 0.3;
-/** At most this many one-shots at once; quiet ones are dropped when it is full. */
-const MAX_ONE_SHOTS = 28;
 /** Music tempo multiplier on the final lap. */
 export const FINAL_LAP_TEMPO = 1.15;
 
@@ -51,6 +56,10 @@ export class AudioEngine {
   private master!: GainNode;
   private engineBus!: GainNode;
   private sfxBus!: GainNode;
+  private otherBus!: GainNode;
+  private shots: OneShotPlayer | null = null;
+  /** Each bot's distance (m) to the nearest human, from the last update() (for the one-shot priorities). */
+  private dists = new Map<number, number>();
   private musicBus!: GainNode;
   private analyser!: AnalyserNode;
   private noise!: AudioBuffer;
@@ -63,7 +72,6 @@ export class AudioEngine {
   private musicIn!: GainNode;
   private delay!: DelayNode;
   private rollTimers = new Map<number, number>();
-  private activeEnds: number[] = [];
   private muteIcon: HTMLElement | null = null;
 
   muted = readStore(MUTE_KEY) === '1';
@@ -83,7 +91,7 @@ export class AudioEngine {
   private wantedMusic: MusicId | null = null;
 
   /** Counters for debugging/verification (read through `window.__game.audio.stats`). */
-  readonly stats = { oneShots: 0, skipped: 0, musicNotes: 0, kartVoices: 0, liteVoices: 0, packKarts: 0, engineNodes: 0 };
+  readonly stats = { oneShots: 0, skipped: 0, musicNotes: 0, kartVoices: 0, liteVoices: 0, packKarts: 0, engineNodes: 0, oneShotsLive: 0, botShotsLive: 0 };
 
   constructor() {
     this.updateMuteIcon();
@@ -126,29 +134,40 @@ export class AudioEngine {
     const ctx = new Ctor({ latencyHint: 'interactive' });
     this.ctx = ctx;
 
-    // Master chain: gain (mute) -> compressor (a limiter, so 4 karts never clip) -> out.
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -12;
-    comp.knee.value = 12;
-    comp.ratio.value = 10;
-    comp.attack.value = 0.003;
-    comp.release.value = 0.2;
+    // Master chain: gain (mute) -> limiter -> out. The limiter only catches real peaks (threshold -3 dB), so the
+    // music is not pumped by every crash; the effects are evened out BEFORE they meet the music (fxComp below).
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.15;
     this.master = ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.9;
     this.analyser = ctx.createAnalyser();
     this.analyser.fftSize = 512;
-    this.master.connect(comp).connect(ctx.destination);
-    comp.connect(this.analyser);
+    this.master.connect(limiter).connect(ctx.destination);
+    limiter.connect(this.analyser);
 
-    const bus = (level: number) => {
+    // Effects compressor (engines + one-shots only, never the music): keeps 12 karts' worth of sound from clipping.
+    const fxComp = ctx.createDynamicsCompressor();
+    fxComp.threshold.value = -14;
+    fxComp.knee.value = 10;
+    fxComp.ratio.value = 6;
+    fxComp.attack.value = 0.004;
+    fxComp.release.value = 0.25;
+    fxComp.connect(this.master);
+
+    const bus = (level: number, to: AudioNode) => {
       const g = ctx.createGain();
       g.gain.value = level;
-      g.connect(this.master);
+      g.connect(to);
       return g;
     };
-    this.engineBus = bus(LEVELS.engine);
-    this.sfxBus = bus(LEVELS.sfx);
-    this.musicBus = bus(LEVELS.music * this.musicVolume);
+    this.engineBus = bus(LEVELS.engine, fxComp);
+    this.sfxBus = bus(LEVELS.sfx, fxComp);
+    this.otherBus = bus(LEVELS.other, fxComp);
+    this.musicBus = bus(LEVELS.music * this.musicVolume, this.master);
     this.buildMusicFx(ctx);
 
     // Two seconds of white noise, shared by every noise source.
@@ -157,6 +176,7 @@ export class AudioEngine {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
     this.samples = new SampleBank(ctx);
+    this.shots = new OneShotPlayer(ctx, this.sfxBus, this.otherBus, this.noise, (id) => this.samples?.get(id) ?? null);
   }
 
   /**
@@ -209,36 +229,18 @@ export class AudioEngine {
 
   // --- One-shot effects --------------------------------------------------------
 
-  /** Play a cue now (or after `delay` seconds). */
+  /** Play a cue now (or after `delay` seconds), if the priorities allow it (mixer.ts). */
   playCue(cue: Cue, delay = 0): void {
     const ctx = this.ctx;
-    if (!ctx || this.muted || cue.gain <= 0.01) return;
-    const t = ctx.currentTime + 0.01 + delay;
-    this.activeEnds = this.activeEnds.filter((end) => end > ctx.currentTime);
-    if (this.activeEnds.length >= MAX_ONE_SHOTS && cue.gain < 0.6) {
-      this.stats.skipped++;
-      return;
-    }
-    const sample = this.samples?.get(cue.id);
-    let dur: number;
-    if (sample) {
-      const src = ctx.createBufferSource();
-      src.buffer = sample;
-      src.playbackRate.value = cue.rate;
-      const g = ctx.createGain();
-      g.gain.value = cue.gain;
-      src.connect(g).connect(this.sfxBus);
-      src.start(t);
-      dur = sample.duration / cue.rate;
-    } else {
-      dur = SYNTHS[cue.id](this.env(this.sfxBus), t, cue.gain, cue.rate);
-    }
-    this.activeEnds.push(t + dur);
-    this.stats.oneShots++;
+    if (!ctx || !this.shots || this.muted || cue.gain <= 0.01) return;
+    const dist = cue.prio === 'other' && cue.slot !== undefined ? this.dists.get(cue.slot) : undefined;
+    if (this.shots.play(cue, ctx.currentTime + 0.01 + delay, dist)) this.stats.oneShots++;
+    else this.stats.skipped++;
   }
 
-  play(id: SoundId, gain = 1, rate = 1): void {
-    this.playCue({ id, gain, rate });
+  /** A race / UI sound ('top' priority, unless `prio` says otherwise). */
+  play(id: SoundId, gain = 1, rate = 1, prio: Cue['prio'] = 'top'): void {
+    this.playCue({ id, gain, rate, prio });
   }
 
   /** Feed sim events (from Game.handleEvents). */
@@ -269,11 +271,12 @@ export class AudioEngine {
   update(dt: number, karts: KartAudioState[]): void {
     if (!this.ctx || !this.running) return;
     for (const k of karts) {
+      if (!k.human && k.dist !== undefined) this.dists.set(k.slot, k.dist);
       // Roulette: tick faster as it rolls. Only for people, bots are silent about it.
       if (k.rolling && k.human) {
         const left = (this.rollTimers.get(k.slot) ?? 0) - dt;
         if (left <= 0) {
-          this.play('rouletteTick', 1, 0.9 + Math.random() * 0.25);
+          this.play('rouletteTick', 1, 0.9 + Math.random() * 0.25, 'player');
           this.rollTimers.set(k.slot, 0.075);
         } else this.rollTimers.set(k.slot, left);
       } else this.rollTimers.delete(k.slot);
@@ -300,6 +303,11 @@ export class AudioEngine {
     }
     this.pack?.update(packCount, packCount ? Math.max(0, Math.min(1, (packRev / packCount - 0.35) / 0.5)) : 0);
     this.stats.packKarts = packCount;
+    if (this.shots) {
+      const live = this.shots.mixer.live(this.ctx.currentTime);
+      this.stats.oneShotsLive = live.shots;
+      this.stats.botShotsLive = live.other;
+    }
   }
 
   /** Create / dispose voices so each kart has the kind the plan says. */
@@ -343,6 +351,7 @@ export class AudioEngine {
     this.pack?.dispose();
     this.pack = null;
     this.rollTimers.clear();
+    this.dists.clear();
     this.stats.kartVoices = 0;
     this.stats.liteVoices = 0;
     this.stats.packKarts = 0;
@@ -395,7 +404,11 @@ export class AudioEngine {
     this.song = null;
   }
 
-  /** Called every 40 ms: queue the notes of every step that falls in the next ~0.2 s. */
+  /**
+   * Called every 40 ms: queue the notes of every step that falls in the next ~0.32 s. The look-ahead is longer
+   * than the timer needs so that a slow frame on the main thread (a busy 12-kart race) does not leave a gap in the
+   * music: the audio thread already has the next notes.
+   */
   private schedule(): void {
     const ctx = this.ctx;
     const song = this.song;
@@ -403,7 +416,7 @@ export class AudioEngine {
     // After a throttled background tab, do not play a burst of missed notes.
     if (this.nextStepTime < ctx.currentTime - 0.3) this.nextStepTime = ctx.currentTime + 0.05;
     const env = this.env(this.songGain);
-    const horizon = ctx.currentTime + 0.2;
+    const horizon = ctx.currentTime + 0.32;
     while (this.nextStepTime < horizon) {
       const sec = stepSeconds(song, this.tempoMul);
       const t = this.nextStepTime + swingOffset(song, this.nextStep, sec);

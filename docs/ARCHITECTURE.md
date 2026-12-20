@@ -105,7 +105,7 @@ racing_game/
    │                              into one draw call), layout.ts (split-screen rects),
    │                              minimap.ts, effects.ts (drift sparks, boost flames, carrier drone),
    │                              itemMeshes.ts + peelModel.ts (item box, peel, shots, Nova aura, Rocket capsule, Storm cloud)
-   └─ audio/                   M7 Web Audio synth + optional sample overrides
+   └─ audio/                   M7 Web Audio synth + optional sample overrides; mixer.ts = one-shot priorities (music > players > bots)
 ```
 
 ## Networking

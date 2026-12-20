@@ -31,12 +31,20 @@ export const SOUND_IDS = [
 ] as const;
 export type SoundId = (typeof SOUND_IDS)[number];
 
+/**
+ * Who a one-shot belongs to, most important first (see mixer.ts): 'top' = the race itself (countdown, GO, music
+ * stingers), 'player' = a human's own kart, 'other' = a bot. 'other' sounds are budgeted and dropped first.
+ */
+export type CuePriority = 'top' | 'player' | 'other';
+
 /** One sound to play: which, how loud (0..1, before the bus level), and a pitch multiplier. */
 export interface Cue {
   id: SoundId;
   gain: number;
   rate: number;
   slot?: number;
+  /** Missing = 'top'. */
+  prio?: CuePriority;
 }
 
 /** What the mapper needs to know about the race. */
@@ -47,6 +55,16 @@ export interface MapContext {
 
 /** Bots are heard, but quieter, so the humans' own karts stay in front. */
 export const BOT_GAIN = 0.35;
+
+/**
+ * Sounds a BOT never makes: small chatter (hops, drift sparks, drafting, item pick-ups) and the race stingers that
+ * only mean something for a person (a bot's lap / final-lap / finish jingle sounded like the player's own).
+ * With 8-11 bots these were most of the one-shots and a reason the players' sounds cut out.
+ */
+export const BOT_SILENT: ReadonlySet<SoundId> = new Set<SoundId>([
+  'hop', 'driftBlue', 'driftOrange', 'slipStart', 'combo', 'itemBox', 'itemGet', 'stall', 'perfect',
+  'lap', 'finalLap', 'finish', 'finishWin', 'land',
+]);
 
 /** Loudness of a bot's ENGINE relative to a human's (much quieter than the one-shots: 12 engines add up fast). */
 export const BOT_ENGINE_GAIN = 0.2;
@@ -66,10 +84,19 @@ type Ev = WorldEvent | { kind: string; [k: string]: unknown };
 
 /** Turn one sim event into zero or more sound cues. */
 export function soundsForEvent(e: Ev, ctx: MapContext): Cue[] {
+  const out = rawSoundsForEvent(e, ctx);
+  // Bots: drop the chatter, and label the rest so the mixer can budget it.
+  return out.filter((c) => c.prio !== 'other' || !BOT_SILENT.has(c.id));
+}
+
+/** Every cue an event would make, bots' chatter included (soundsForEvent filters it; tests compare the two). */
+export function rawSoundsForEvent(e: Ev, ctx: MapContext): Cue[] {
   const ev = e as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
   const slot: number | undefined = typeof ev.slot === 'number' ? ev.slot : undefined;
-  const g = slot === undefined ? 1 : ctx.isHuman(slot) ? 1 : BOT_GAIN;
-  const cue = (id: SoundId, gain = 1, rate = 1): Cue => ({ id, gain: gain * g, rate, slot });
+  const human = slot !== undefined && ctx.isHuman(slot);
+  const g = slot === undefined || human ? 1 : BOT_GAIN;
+  const prio: CuePriority = slot === undefined ? 'top' : human ? 'player' : 'other';
+  const cue = (id: SoundId, gain = 1, rate = 1): Cue => ({ id, gain: gain * g, rate, slot, prio });
 
   switch (e.kind) {
     case 'go':
@@ -135,10 +162,15 @@ export function soundsForEvent(e: Ev, ctx: MapContext): Cue[] {
       return [cue('zap')];
     case 'squashed':
       return [cue('squash')];
-    case 'blast':
-      return [cue('hunterBlast')];
+    case 'blast': {
+      // Loud for the people involved (a human fired it or was its target), a distant bot sound otherwise.
+      const mine = ctx.isHuman(Number(ev.attacker)) || (typeof ev.target === 'number' && ctx.isHuman(ev.target));
+      const near = typeof ev.target === 'number' ? ev.target : Number(ev.attacker);
+      return [mine ? { id: 'hunterBlast', gain: 1, rate: 1, slot: near, prio: 'player' } : { id: 'hunterBlast', gain: BOT_GAIN * 1.4, rate: 1, slot: near, prio: 'other' }];
+    }
     case 'itemDestroyed':
-      return [{ id: 'itemDestroyed', gain: 0.6, rate: 1 }];
+      // Somewhere on the track (no owner): budgeted like a bot sound.
+      return [{ id: 'itemDestroyed', gain: 0.45, rate: 1, prio: 'other' }];
     case 'bounce':
       return [cue('bounce')];
     case 'cannonFire':
@@ -176,7 +208,7 @@ function hazardCues(ev: Record<string, any>, fire: boolean, ctx: MapContext): Cu
   const human = near.find((s) => ctx.isHuman(s));
   if (human === undefined) return [];
   const id = hazardSound(String(ev.type), fire);
-  return id ? [{ id, gain: 1, rate: 1, slot: human }] : [];
+  return id ? [{ id, gain: 1, rate: 1, slot: human, prio: 'player' }] : [];
 }
 
 /** Which sound a hazard kind makes when it warns / fires. Null = silent at that moment. */

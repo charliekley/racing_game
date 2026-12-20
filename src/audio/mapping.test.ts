@@ -60,6 +60,28 @@ describe('soundsForEvent', () => {
     expect(bot.gain).toBeCloseTo(human.gain * BOT_GAIN);
   });
 
+  it('labels each cue with its priority: race sounds top, a human\'s own kart player, bots other', () => {
+    expect(soundsForEvent({ kind: 'go' }, ctx)[0].prio ?? 'top').toBe('top');
+    expect(soundsForEvent({ kind: 'boostPad', slot: 0 }, ctx)[0].prio).toBe('player');
+    expect(soundsForEvent({ kind: 'boostPad', slot: 2 }, ctx)[0].prio).toBe('other');
+    // Hit by a bot: it is the human's sound (the victim's slot), so it has player priority.
+    expect(soundsForEvent({ kind: 'hit', slot: 0, by: 'ricochet', attacker: 2 }, ctx)[0].prio).toBe('player');
+    // A Hunter blast is the player's when a human fired it or was the target.
+    expect(soundsForEvent({ kind: 'blast', x: 0, y: 0, z: 0, attacker: 2, target: 0 }, ctx)[0].prio).toBe('player');
+    expect(soundsForEvent({ kind: 'blast', x: 0, y: 0, z: 0, attacker: 2, target: 3 }, ctx)[0].prio).toBe('other');
+  });
+
+  it('bots make no chatter: no hop, drift-spark, item pick-up, lap or finish sounds', () => {
+    for (const e of [
+      { kind: 'hop', slot: 2 }, { kind: 'driftTier', slot: 2, tier: 1 }, { kind: 'itemBox', slot: 2 }, { kind: 'itemGet', slot: 2 },
+      { kind: 'lap', slot: 2, lap: 1 }, { kind: 'finish', slot: 2, place: 1, time: 90 }, { kind: 'land', slot: 2, fallSpeed: 12 },
+    ]) {
+      expect(ids(e), e.kind).toEqual([]);
+      expect(ids({ ...e, slot: 0 }).length, e.kind).toBeGreaterThan(0); // the same for a human still sounds
+    }
+    expect(ids({ kind: 'trick', slot: 2 })).toEqual(['trick']); // bots' tricks, hits, items: heard, but budgeted (mixer.ts)
+  });
+
   it('ignores events with no sound and unknown events', () => {
     expect(ids({ kind: 'done' })).toEqual([]);
     expect(ids({ kind: 'driftEnd', slot: 0 })).toEqual([]);
