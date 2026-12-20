@@ -89,6 +89,13 @@ export const KART = {
   /** Being this far (m) outside the track's edge for `offTrackRespawnTime` s also respawns you. */
   offTrackDistance: 45,
   offTrackRespawnTime: 2.5,
+  /**
+   * Driving on the ground more than this far (m) past the outer edge of the off-road strip (not on any road or
+   * shortcut) for `outsideRespawnTime` s in a row also respawns you. A bot that ran wide into a pocket of scenery
+   * outside the course could otherwise reverse and retry for ever (seen on Switchback Summit).
+   */
+  outsideDistance: 3,
+  outsideRespawnTime: 9,
   /** How long the carrier takes to lower you back onto the track (s). */
   respawnTime: 1.8,
 

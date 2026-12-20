@@ -800,6 +800,7 @@ export class ItemSystem {
     if (here) k.surface = here.surface;
     k.trackIndex = this.track.project(k.pos.x, k.pos.z, k.trackIndex).index;
     k.offTrackTime = 0;
+    k.outsideTime = 0;
   }
 
   /** The race ended (or the kart left it) while it was a rocket: quietly make it a normal kart again. */

@@ -24,19 +24,32 @@ function raceOfBots(track: Track, difficulty: Difficulty, laps = track.def.laps)
   return world;
 }
 
-/** One bot alone on the track; returns its finish time (Infinity = did not finish). `idleHuman` adds a parked human on the grid. */
-function soloTime(track: Track, difficulty: Difficulty, laps: number, idleHuman = false): number {
+/**
+ * One bot alone on the track; returns its finish time (Infinity = did not finish). `idleHuman` adds a parked human on
+ * the grid. `items: false` removes the item boxes (so item luck does not decide a comparison).
+ */
+function soloTime(track: Track, difficulty: Difficulty, laps: number, idleHuman = false, items = true): number {
+  return soloRun(track, difficulty, laps, idleHuman, items).time;
+}
+
+/** soloTime plus the lowest rubber-band pace multiplier the bot used during the race (1 = no easing). */
+function soloRun(track: Track, difficulty: Difficulty, laps: number, idleHuman = false, items = true) {
   const world = new World(track, track);
   const slots = idleHuman ? [0, 1] : [1];
   world.startRace(slots, laps, new Map(slots.map((s) => [s, botLoadoutFor(1)])));
+  if (!items) world.items!.boxes.length = 0;
   const pack = new BotPack(difficulty, (slot) => slot === 0);
   let ticks = 0;
+  let minPace = 1;
   const input = (slot: number): ControlInput => (slot === 0 ? NEUTRAL_INPUT : pack.input(world, slot));
   while (!world.race!.racers.get(1)!.finished && ticks < 60 * 420) {
     world.tick(input);
+    // (Test-only peek at the bot's smoothed rubber-band multiplier.)
+    const bot = (pack as unknown as { bots: Map<number, { rubber: number }> }).bots.get(1);
+    if (bot) minPace = Math.min(minPace, bot.rubber);
     ticks++;
   }
-  return world.race!.racers.get(1)!.finishTime ?? Infinity;
+  return { time: world.race!.racers.get(1)!.finishTime ?? Infinity, minPace };
 }
 
 describe('difficulty helpers', () => {
@@ -71,10 +84,15 @@ describe('rubber band', () => {
   });
   it('a bot that leads a parked human slows down, but only a little', () => {
     const t = tracks[0][1];
-    const alone = soloTime(t, 'normal', 2);
-    const withHuman = soloTime(t, 'normal', 2, true);
-    expect(withHuman).toBeGreaterThan(alone); // it really eased off...
-    expect(withHuman).toBeLessThan(alone / (1 - BOTS.rubber.maxEase) + 2); // ...but never by more than the cap allows
+    // No item boxes: a lone racer and a leader read different rows of the odds table, so with items the finish times
+    // compared item luck (the calmer odds flipped it). The finish time is also no proof of easing off on its own (an
+    // eased bot makes fewer mistakes), so the bot's pace multiplier is checked directly.
+    const alone = soloRun(t, 'normal', 2, false, false);
+    const withHuman = soloRun(t, 'normal', 2, true, false);
+    expect(alone.minPace).toBe(1);
+    expect(withHuman.minPace).toBeLessThan(1 - BOTS.rubber.maxEase / 2); // it really eased off...
+    expect(withHuman.minPace).toBeGreaterThanOrEqual(1 - BOTS.rubber.maxEase - 1e-9); // ...but only as far as the cap
+    expect(withHuman.time).toBeLessThan(alone.time / (1 - BOTS.rubber.maxEase) + 2); // and it never loses more than that
   });
 });
 

@@ -83,10 +83,12 @@ function grandPrix(difficulty: Difficulty, trackDefs: typeof TRACKS, laps: numbe
   return { slots, places };
 }
 
-describe('Grand Prix with persistent tiers (12 bots, 4 races)', () => {
+describe('Grand Prix with persistent tiers (12 bots, 8 races)', () => {
   it('strong bots finish near the front every race, weak bots near the back', () => {
-    const gp = grandPrix('normal', TRACKS.slice(0, 4), 2);
-    const rows = gp.slots.map((s, i) => ({ tier: i + 1, places: gp.places.get(s)!, avg: gp.places.get(s)!.reduce((a, b) => a + b, 0) / 4 }));
+    // Eight races (every track but Palm Plaza, which is being reworked): with 4 races one unlucky race (a bot hit
+    // eight times by items) decided a tier's average; the calmer item odds made that luck matter more, not less.
+    const gp = grandPrix('normal', TRACKS.filter((t) => t.name !== 'Palm Plaza'), 2);
+    const rows = gp.slots.map((s, i) => ({ tier: i + 1, places: gp.places.get(s)!, avg: gp.places.get(s)!.reduce((a, b) => a + b, 0) / gp.places.get(s)!.length }));
     console.log('tier  places per race   avg\n' + rows.map((r) => `${String(r.tier).padStart(2)}    ${r.places.map((p) => String(p).padStart(2)).join(' ')}      ${r.avg.toFixed(2)}`).join('\n'));
     const top = rows.slice(0, 3);
     const bottom = rows.slice(-3);

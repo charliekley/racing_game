@@ -294,7 +294,10 @@ export class World {
     if (k.pos.y < p.y - FALL_BELOW_ROAD) return true;
     const outside = Math.abs(p.d) - (p.width / 2 + track.def.offroadWidth);
     k.offTrackTime = outside > KART.offTrackDistance ? k.offTrackTime + SIM_DT : 0;
-    return k.offTrackTime > KART.offTrackRespawnTime;
+    // Wedged outside the course: only ground time counts (a jump over the edge is fine), any return resets it.
+    if (outside <= KART.outsideDistance) k.outsideTime = 0;
+    else if (k.grounded) k.outsideTime += SIM_DT;
+    return k.offTrackTime > KART.offTrackRespawnTime || k.outsideTime > KART.outsideRespawnTime;
   }
 
   /**
@@ -344,6 +347,7 @@ export class World {
       trickable: false,
       trickDone: false,
       offTrackTime: 0,
+      outsideTime: 0,
       trackIndex: p.index,
       respawnTime: KART.respawnTime,
     });

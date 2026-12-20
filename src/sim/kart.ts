@@ -83,6 +83,8 @@ export interface KartState {
   respawnTime: number;
   /** Time spent far outside the track (s), for the out-of-bounds respawn. */
   offTrackTime: number;
+  /** Time spent on the ground just past the outer edge of the off-road strip (s), for the "wedged outside" respawn. */
+  outsideTime: number;
 
   /** Seconds left of a spin-out after being hit (no control). */
   spinTime: number;
@@ -146,6 +148,7 @@ export function createKart(x: number, z: number, heading: number, y = 0): KartSt
     trickDone: false,
     respawnTime: 0,
     offTrackTime: 0,
+    outsideTime: 0,
     spinTime: 0,
     starTime: 0,
     invulnTime: 0,
