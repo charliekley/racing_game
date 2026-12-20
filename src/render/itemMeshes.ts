@@ -9,16 +9,16 @@
  *
  *   item box   2   (cube + glow shell)
  *   peel       1   (one merged, vertex-coloured geometry: see peelModel.ts; internal id `slick`)
- *   ricochet   3   (ball + ring + trail)
+ *   ricochet   3   (hub + bumpers + trail)
  *   seeker     4   (body + nose + fins + exhaust)
- *   hunter     5   (orb + spikes + two wings + eye + trail; a spiky winged violet orb)
- *   decoy      3   (a RED-tinted copy of the item box: cube + glow shell + core)
+ *   hunter     6   (orb + spikes + two wings + eye + trail; a spiky winged violet orb)
+ *   decoy      2   (a RED-tinted copy of the item box: cube + glow shell)
  *   nova aura  3   (two shells + one Points object for sparkles)
- *   rocket     ~8  (capsule + glow + bands + nose + fins + flame; shown only on a kart that is a Rocket)
+ *   rocket     7   (canopy + nose + engine + fins + lights + two flame layers; shown only on a kart that is a Rocket)
  *   storm      8   (cloud puffs + bolt; shown over a kart for about a second after the strike)
  *
  * Because geometry/materials are shared, removing an entity needs no disposal;
- * only the nova aura owns per-instance materials (it has its own dispose()).
+ * the Nova and Storm effects own per-instance materials (it has its own dispose()).
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -33,96 +33,57 @@ import { buildPeelGeometry } from './peelModel';
 /** How high the box hovers above its origin (the ground), in metres. */
 const BOX_HOVER = 1.0;
 
-/** Paint a rainbow color per vertex (hue follows the vertex position). */
-function addRainbowColors(geo: THREE.BufferGeometry, hueScale: number): void {
-  const pos = geo.getAttribute('position');
-  const colors = new Float32Array(pos.count * 3);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const h = (pos.getX(i) + pos.getY(i) * 0.8 + pos.getZ(i) * 0.6) * hueScale;
-    c.setHSL(((h % 1) + 1) % 1, 0.9, 0.62);
-    colors.set([c.r, c.g, c.b], i * 3);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-}
-
-// Cube is 1.0 m with rounded corners, the glow shell wraps it up to ~1.4 m.
-const boxCubeGeo = new RoundedBoxGeometry(1.0, 1.0, 1.0, 3, 0.16);
-addRainbowColors(boxCubeGeo, 0.9);
+// Bevels use a single shaded material across all six faces. The bright trim
+// is baked into the texture, keeping the mark legible without transparency.
+const boxCubeGeo = new RoundedBoxGeometry(1.14,1.14,1.14,2,.15);
 const boxShellGeo = new RoundedBoxGeometry(1.4, 1.4, 1.4, 2, 0.3);
-addRainbowColors(boxShellGeo, 0.6);
-
-/** Bold "?" drawn once and shared by all boxes. Null where there is no DOM (tests). */
-let questionTex: THREE.CanvasTexture | null | undefined;
-function getQuestionTexture(): THREE.CanvasTexture | null {
-  if (questionTex !== undefined) return questionTex;
-  if (typeof document === 'undefined') return (questionTex = null);
-  const n = 128;
-  const c = document.createElement('canvas');
-  c.width = c.height = n;
-  const ctx = c.getContext('2d')!;
-  // Near-white face so the rainbow vertex colors still show through.
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, n, n);
-  ctx.font = 'bold 104px Arial, Helvetica, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 14;
-  ctx.strokeStyle = '#ffffff';
-  ctx.strokeText('?', n / 2, n / 2 + 6);
-  ctx.fillStyle = '#2b1b6e';
-  ctx.fillText('?', n / 2, n / 2 + 6);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return (questionTex = tex);
+function getQuestionTexture(fake=false): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const c=document.createElement('canvas');
+  c.width=c.height=192;
+  const ctx=c.getContext('2d')!;
+  const glass=ctx.createLinearGradient(38,4,139,188);
+  glass.addColorStop(0,fake?'#ff997a':'#7affff');
+  glass.addColorStop(.46,fake?'#ff2847':'#2a9eff');
+  glass.addColorStop(1,fake?'#ad003a':'#6b26ea');
+  ctx.fillStyle=glass;
+  ctx.fillRect(0,0,192,192);
+  ctx.beginPath();ctx.roundRect(20,20,152,152,30);
+  ctx.fillStyle=fake?'#b60030':'#28238b';ctx.fill();
+  ctx.strokeStyle=fake?'#ffdaba':'#b5ffff';ctx.lineWidth=6;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(23,55);ctx.quadraticCurveTo(26,21,55,23);
+  ctx.lineTo(160,25);ctx.lineTo(24,106);ctx.fillStyle='#ffffff32';ctx.fill();
+  ctx.font='1000 134px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#19154d';ctx.fillText('?',96,99);ctx.fillStyle='#fffce5';ctx.fillText('?',96,92);
+  const tex=new THREE.CanvasTexture(c);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  tex.anisotropy=4;
+  return tex;
 }
-
-// A bright core inside the crate: the "glowing mark". Additive, so it blooms once post-processing is on.
-const boxCoreGeo = new THREE.IcosahedronGeometry(0.3, 1);
-const boxCoreMat = new THREE.MeshBasicMaterial({
-  color: new THREE.Color('#fff6c8').multiplyScalar(3), // above 1.0 so it blooms
-  transparent: true,
-  opacity: 0.85,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
 
 let boxCubeMat: THREE.MeshBasicMaterial | undefined;
 const boxShellMat = new THREE.MeshBasicMaterial({
-  vertexColors: true,
+  color: '#47eaff',
   transparent: true,
-  opacity: 0.28,
+  opacity: 0.22,
   blending: THREE.AdditiveBlending,
   depthWrite: false,
   side: THREE.BackSide,
 });
 
-/**
- * A floating, rainbow-colored translucent cube with a "?" on every face and a
- * soft glow shell. Place it with `position` (y = ground height); the cube
- * itself hovers ~1 m above that. Drive it with `animateItemBox`.
- */
-export function buildItemBox(): THREE.Object3D {
-  boxCubeMat ??= new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    map: getQuestionTexture(),
-    transparent: true,
-    opacity: 0.72, // a see-through crate: you can spot the glowing core inside
-  });
-  const root = new THREE.Group();
-  const pivot = new THREE.Group(); // spins and bobs
-  pivot.position.y = BOX_HOVER;
-  const cube = new THREE.Mesh(boxCubeGeo, boxCubeMat);
-  const shell = new THREE.Mesh(boxShellGeo, boxShellMat);
-  shell.name = 'shell';
-  const core = new THREE.Mesh(boxCoreGeo, boxCoreMat);
-  core.name = 'core';
-  pivot.add(cube, shell, core);
-  pivot.name = 'pivot';
+function crate(cubeMat:THREE.Material, shellMat:THREE.Material) {
+  const root=new THREE.Group(), pivot=new THREE.Group();
+  pivot.name='pivot';
+  pivot.position.y=BOX_HOVER;
+  const shell=new THREE.Mesh(boxShellGeo,shellMat);
+  shell.name='shell';
+  pivot.add(new THREE.Mesh(boxCubeGeo,cubeMat),shell);
   root.add(pivot);
   return root;
+}
+export function buildItemBox(): THREE.Object3D {
+  boxCubeMat ??= new THREE.MeshBasicMaterial({map:getQuestionTexture()});
+  return crate(boxCubeMat,boxShellMat);
 }
 
 /** Spin and bob an item box. `phase` (radians) offsets boxes so they don't move in lockstep. */
@@ -134,8 +95,7 @@ export function animateItemBox(obj: THREE.Object3D, timeSeconds: number, phase =
   pivot.position.y = BOX_HOVER + Math.sin(timeSeconds * 2.2 + phase) * 0.16;
   const shell = pivot.getObjectByName('shell');
   if (shell) shell.scale.setScalar(1 + Math.sin(timeSeconds * 4 + phase) * 0.05); // gentle glow pulse
-  const core = pivot.getObjectByName('core');
-  if (core) core.scale.setScalar(1 + Math.sin(timeSeconds * 6 + phase) * 0.25); // the core throbs
+  pivot.rotation.z = Math.sin(timeSeconds*1.3+phase)*.13;
 }
 
 // ---------------------------------------------------------------------------
@@ -143,7 +103,7 @@ export function animateItemBox(obj: THREE.Object3D, timeSeconds: number, phase =
 // ---------------------------------------------------------------------------
 
 const peelGeo = buildPeelGeometry();
-const peelMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#4a3d00' });
+const peelMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: '#331900' });
 
 /** The peel sits exactly on the ground: the sim's `y` already includes a 2 cm gap (see sim/items/groundPose.ts). */
 const PEEL_HEIGHT = 0;
@@ -161,13 +121,43 @@ function buildSlick(): THREE.Object3D {
 // Ricochet (bright orb with ring band and trailing streak)
 // ---------------------------------------------------------------------------
 
-const ricoBallGeo = new THREE.SphereGeometry(0.35, 16, 12);
-const ricoRingGeo = new THREE.TorusGeometry(0.42, 0.06, 6, 20);
+// Merge enamel and mechanical details into one vertex-coloured draw call.
+function enamel(parts: [THREE.BufferGeometry,string][]) {
+  return mergeGeometries(parts.map(([source,tint])=>{
+    const geo=source.index ? source.toNonIndexed() : source;
+    geo.deleteAttribute('uv');
+    const n=geo.attributes.position.count, rgb=new Float32Array(n*3);
+    const color=new THREE.Color(tint);
+    for(let i=0;i<n;i++) color.toArray(rgb,3*i);
+    geo.setAttribute('color',new THREE.BufferAttribute(rgb,3));
+    return geo;
+  }))!;
+}
+const ceramic = new THREE.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.12,side:THREE.DoubleSide});
+const luminous = new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+const ink='#14203a', lime='#ccff51';
+// A sprung wheel with six protruding rubber cushions. The bright hubs and
+// diagonal belt stay readable when the ball is rolling straight at the camera.
+const ricoBallGeo = enamel([
+  [new THREE.SphereGeometry(.36,24,16),'#00bf76'],
+  ...[-1,1].flatMap((side):[THREE.BufferGeometry,string][]=>[
+    [new THREE.CylinderGeometry(.283,.283,.12,24).rotateX(Math.PI/2).translate(0,0,.229*side),ink],
+    [new THREE.TorusGeometry(.212,.039,7,24).translate(0,0,.3*side),'#6bff48'],
+    [new THREE.SphereGeometry(.159,16,10).scale(1,1,.66).translate(0,0,.291*side),'#00ef95'],
+  ]),
+  ...Array.from({length:6},(_,i):[THREE.BufferGeometry,string]=>[
+    new RoundedBoxGeometry(.3,.204,.34,2,.062).translate(0,.37,0).rotateZ(i*Math.PI/3),ink]),
+]);
+const ricoRingGeo = enamel([
+  ...Array.from({length:6},(_,i):[THREE.BufferGeometry,string]=>[
+    new RoundedBoxGeometry(.242,.131,.385,2,.038).translate(0,.42,0).rotateZ(i*Math.PI/3),lime]),
+  ...[-1,1].map((side):[THREE.BufferGeometry,string]=>[
+    new THREE.TorusGeometry(.29,.021,6,24).translate(0,0,.215*side),'#43ffaf']),
+]);
 // Streak is a cone behind the ball (toward -Z), tip pointing away from the direction of travel.
-const ricoTrailGeo = new THREE.ConeGeometry(0.3, 1.3, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -0.95);
+const ricoTrailGeo = mergeGeometries([-.19,0,.19].map(x=>new THREE.ConeGeometry(x===0?.136:.061,x===0?1.2:.85,8,1,true).rotateX(-Math.PI/2).translate(x,.05,x===0?-.9:-.75)))!;
 // Ricochet is GREEN (the Decoy is red, the Hunter violet, the Seeker pink-white).
-const ricoBallMat = new THREE.MeshLambertMaterial({ color: '#56e04a', emissive: '#12b81e', emissiveIntensity: 3 });
-const ricoRingMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#d6ff6a').multiplyScalar(3) });
+const ricoBallMat=ceramic, ricoRingMat=luminous;
 const ricoTrailMat = new THREE.MeshBasicMaterial({
   color: '#4dff7a',
   transparent: true,
@@ -179,12 +169,12 @@ const ricoTrailMat = new THREE.MeshBasicMaterial({
 
 function buildRicochet(): THREE.Object3D {
   const g = new THREE.Group();
-  const spin = new THREE.Group(); // rolls about its X axis
+  const spin = new THREE.Group(); // rotates around the flight axis
   spin.name = 'spin';
-  spin.add(new THREE.Mesh(ricoBallGeo, ricoBallMat));
-  const ring = new THREE.Mesh(ricoRingGeo, ricoRingMat);
-  ring.rotation.y = Math.PI / 2; // ring band around the rolling axis
-  spin.add(ring);
+  const wheel = new THREE.Group();
+  wheel.add(new THREE.Mesh(ricoBallGeo, ricoBallMat),new THREE.Mesh(ricoRingGeo, ricoRingMat));
+  wheel.rotation.set(-.24,.61,.24);
+  spin.add(wheel);
   g.add(spin, new THREE.Mesh(ricoTrailGeo, ricoTrailMat));
   return g;
 }
@@ -193,7 +183,14 @@ function buildRicochet(): THREE.Object3D {
 // Seeker (small missile, nose along +Z)
 // ---------------------------------------------------------------------------
 
-const seekBodyGeo = new THREE.CapsuleGeometry(0.17, 0.4, 4, 12).rotateX(Math.PI / 2).translate(0, 0, -0.05);
+const seekBodyGeo=enamel([
+  [new THREE.CapsuleGeometry(.18,.43,5,14).rotateX(Math.PI/2).translate(0,0,-.05),'#f4f7ff'],
+  [new THREE.TorusGeometry(.166,.036,7,18).translate(0,0,.25),ink],
+  [new THREE.TorusGeometry(.163,.031,7,18).translate(0,0,-.27),ink],
+  [new THREE.CylinderGeometry(.14,.16,.13,12).rotateX(Math.PI/2).translate(0,0,-.39),ink],
+  [new THREE.TorusGeometry(.12,.03,6,16).translate(0,0,-.45),'#ffb42d'],
+  [new THREE.SphereGeometry(.115,12,8).scale(1,.64,1.28).translate(0,.14,.04),'#00bcf5'],
+]);
 const seekNoseGeo = new THREE.ConeGeometry(0.17, 0.3, 12).rotateX(Math.PI / 2).translate(0, 0, 0.45);
 // Four swept fins merged into one geometry (one draw call).
 const seekFinsGeo = (() => {
@@ -206,7 +203,7 @@ const seekFinsGeo = (() => {
   return mergeGeometries(parts)!;
 })();
 const seekFlameGeo = new THREE.ConeGeometry(0.12, 0.6, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.75);
-const seekBodyMat = new THREE.MeshLambertMaterial({ color: '#d7dce6', emissive: '#2c3a55' });
+const seekBodyMat = ceramic;
 const seekNoseMat = new THREE.MeshLambertMaterial({ color: '#ff3d6e', emissive: '#6a0a28' });
 const seekFinMat = new THREE.MeshLambertMaterial({ color: '#ff3d6e', side: THREE.DoubleSide });
 const seekFlameMat = new THREE.MeshBasicMaterial({
@@ -219,6 +216,7 @@ const seekFlameMat = new THREE.MeshBasicMaterial({
 
 function buildSeeker(): THREE.Object3D {
   const g = new THREE.Group();
+  g.scale.setScalar(1.22);
   const flame = new THREE.Mesh(seekFlameGeo, seekFlameMat);
   flame.name = 'flame';
   g.add(
@@ -249,20 +247,23 @@ const hunterSpikesGeo = (() => {
   });
   return mergeGeometries(parts)!;
 })();
-// One wing: a swept feather shape in the XZ plane of the wing's own space (+x outward, -z toward the tail).
-const hunterWingGeo = (() => {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([0.3, 0, 0.2, 1.05, 0.12, 0.05, 0.9, 0.1, -0.3, 0.3, 0, -0.35, 0.45, 0.05, -0.7], 3));
-  g.setIndex([0, 1, 2, 0, 2, 3, 3, 2, 4]);
-  g.computeVertexNormals();
-  return g;
-})();
-const hunterEyeGeo = new THREE.SphereGeometry(0.17, 10, 8).scale(1, 0.8, 0.5).translate(0, 0.02, 0.38);
+// Three swept golden vanes on each side. The eye stays level as the shell rolls.
+const hunterWingGeo=enamel([0,1,2].map((i):[THREE.BufferGeometry,string]=>[
+  new THREE.SphereGeometry(1,9,6).scale(.46-.08*i,.115,.17)
+    .rotateZ(.6-.23*i).translate(.64-.05*i,.21-.14*i,-.08-i*.13),
+  ['#ffec76','#ffb10d','#ff671c'][i],
+]));
+const hunterEyeGeo=enamel([-1,1].flatMap((side):[THREE.BufferGeometry,string][]=>[
+  [new THREE.SphereGeometry(1,16,10).scale(.377,.231,.14).translate(0,.015,side*.35),ink],
+  [new THREE.SphereGeometry(1,16,10).scale(.319,.163,.113).translate(0,.015,side*.412),'#fff7e6'],
+  [new THREE.SphereGeometry(1,12,8).scale(.119,.15,.042).translate(0,.015,side*.51),'#ff205b'],
+  [new THREE.SphereGeometry(1,10,8).scale(.057,.105,.032).translate(0,.015,side*.54),ink],
+  [new THREE.SphereGeometry(.036,8,6).translate(-.051,.092,side*.568),'#ffffec'],
+]));
 const hunterTrailGeo = new THREE.ConeGeometry(0.34, 2.2, 10, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -1.5);
-const hunterOrbMat = new THREE.MeshLambertMaterial({ color: '#7a3cff', emissive: '#4318b8', emissiveIntensity: 2 });
+const hunterOrbMat = new THREE.MeshLambertMaterial({ color: '#7333dd', emissive: '#32117b', emissiveIntensity: .7 });
 const hunterSpikeMat = new THREE.MeshLambertMaterial({ color: '#ffd24a', emissive: '#b57a00' });
-const hunterWingMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf40').multiplyScalar(1.6), side: THREE.DoubleSide });
-const hunterEyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff2a4a').multiplyScalar(2.5) });
+const hunterWingMat=luminous, hunterEyeMat=luminous;
 const hunterTrailMat = new THREE.MeshBasicMaterial({
   color: '#9a5cff',
   transparent: true,
@@ -287,57 +288,15 @@ function buildHunter(): THREE.Object3D {
 }
 
 // ---------------------------------------------------------------------------
-// Decoy: a fake item box. Same crate, but tinted RED (subtle: the rainbow vertex colours still shimmer through)
-// ---------------------------------------------------------------------------
-
+// Contrast the pickup's cool blue face with a scarlet decoy.
 let decoyCubeMat: THREE.MeshBasicMaterial | undefined;
-const decoyShellMat = new THREE.MeshBasicMaterial({
-  color: '#ff4a3a',
-  vertexColors: true,
-  transparent: true,
-  opacity: 0.3,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  side: THREE.BackSide,
-});
-const decoyCoreMat = new THREE.MeshBasicMaterial({
-  color: new THREE.Color('#ff7a5a').multiplyScalar(3),
-  transparent: true,
-  opacity: 0.85,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-});
-
-/** The Decoy: looks like `buildItemBox` but red. Its group has the same `pivot` / `shell` / `core` parts, so `animateItemBox` animates it. */
+const decoyShellMat = boxShellMat.clone();
+decoyShellMat.color.set('#ff3824');
 export function buildDecoyBox(): THREE.Object3D {
-  decoyCubeMat ??= new THREE.MeshBasicMaterial({
-    color: '#ff5a48', // multiplies the rainbow: only the red end survives, with a little hue wobble
-    vertexColors: true,
-    map: getQuestionTexture(),
-    transparent: true,
-    opacity: 0.8,
-  });
-  const root = new THREE.Group();
-  const pivot = new THREE.Group();
-  pivot.position.y = BOX_HOVER;
-  pivot.name = 'pivot';
-  const shell = new THREE.Mesh(boxShellGeo, decoyShellMat);
-  shell.name = 'shell';
-  const core = new THREE.Mesh(boxCoreGeo, decoyCoreMat);
-  core.name = 'core';
-  pivot.add(new THREE.Mesh(boxCubeGeo, decoyCubeMat), shell, core);
-  root.add(pivot);
-  return root;
+  decoyCubeMat ??= new THREE.MeshBasicMaterial({map:getQuestionTexture(true)});
+  return crate(decoyCubeMat,decoyShellMat);
 }
 
-// ---------------------------------------------------------------------------
-// Entity API
-// ---------------------------------------------------------------------------
-
-/**
- * Build the mesh for a world item. Origin is on the ground below the object;
- * projectiles are lifted 0.6 m inside an inner group so `position.y` stays the ground height.
- */
 export function buildEntityMesh(kind: ItemEntityKind): THREE.Object3D {
   const root = new THREE.Group();
   const body = new THREE.Group();
@@ -402,7 +361,7 @@ export function updateEntityMesh(obj: THREE.Object3D, entity: ItemEntity, timeSe
     }
     case 'ricochet': {
       const spin = body.getObjectByName('spin');
-      if (spin) spin.rotation.x = timeSeconds * 14 + entity.uid;
+      if (spin) spin.rotation.z = timeSeconds * 9 + entity.uid;
       body.position.y = PROJECTILE_HEIGHT + Math.sin(t * 8) * 0.04;
       break;
     }
@@ -489,46 +448,65 @@ export function buildNovaAura(): NovaAura {
 // ---------------------------------------------------------------------------
 
 /** Shared (module-level) geometry and materials: every kart's shell uses the same ones, so a shell costs no memory beyond its Group. */
+// Radius and axial position along the kart's +Z axis.
+function hull(profile: number[][], sides = 32) {
+  return new THREE.LatheGeometry(profile.map(([r,z])=>new THREE.Vector2(r,z)), sides).rotateX(Math.PI/2);
+}
+const band = (r:number, z:number, w:number) => new THREE.TorusGeometry(r,w,8,32).translate(0,0,z);
+const hotPink = '#f01969', ivory = '#fff9ed', indigo = '#4723ad';
 const shellParts = (() => {
-  // Capsule along +Z (the direction of travel): radius 1.08 m, 2.3 m straight part, rounded ends = 4.5 m long in total.
-  const glass = new THREE.CapsuleGeometry(1.08, 2.3, 6, 18).rotateX(Math.PI / 2);
-  const glow = new THREE.CapsuleGeometry(1.2, 2.4, 6, 18).rotateX(Math.PI / 2);
-  // Two white bands round the barrel.
-  const band = new THREE.TorusGeometry(1.09, 0.07, 6, 28);
-  // A silver nose tip.
-  const nose = new THREE.SphereGeometry(0.4, 12, 8).scale(1, 1, 2).translate(0, 0, 0.2); // an egg: pointed along the flight direction
-  // Four swept fins at the tail in an X (so none sticks straight up in the chase camera's view): a flat shape extruded thin, spun round the axis.
-  // In the shape, x runs along the capsule (negative = toward the tail) and y points away from the axis.
-  const finShape = new THREE.Shape();
-  finShape.moveTo(0, 0);
-  finShape.lineTo(0, 0.7);
-  finShape.lineTo(-0.8, 1.2);
-  finShape.lineTo(-0.9, 0.4);
-  finShape.lineTo(-0.6, 0);
-  finShape.closePath();
-  const fin = new THREE.ExtrudeGeometry(finShape, { depth: 0.1, bevelEnabled: false }).translate(0, 0, -0.05);
-  const fins: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 4; i++) {
-    const g = fin.clone();
-    g.rotateY(Math.PI / 2); // x -> -Z (the tail), y stays outward
-    g.rotateZ(Math.PI / 4 + (i * Math.PI) / 2);
-    fins.push(g);
+  // The front fairing and rear engine leave a clear window around the driver.
+  const canopy = hull([[.91,-1.14],[1.03,-.95],[1.09,-.4],[1.07,.34],[.99,.86],[.88,1.16]]);
+  const nose = enamel([
+    [hull([[.95,.76],[1.02,.81],[1.01,1.04],[.96,1.27],[.87,1.54],[.79,1.72]]),hotPink],
+    [hull([[.79,1.72],[.68,1.93],[.49,2.2],[.24,2.45],[.09,2.54],[0,2.56]]),ivory],
+    [band(.79,1.72,.04),ink], [band(1,.82,.055),ivory],
+    [band(.99,1.13,.036),'#ffbc29'],
+  ]);
+  const engine = enamel([
+    [hull([[.68,-1.99],[.89,-1.78],[1,-1.42],[1.03,-.99],[.98,-.94]]),hotPink],
+    [band(1,-.98,.057),ivory],[band(.95,-1.59,.07),indigo],
+    [hull([[0,-2.12],[.54,-2.12],[.77,-2.24],[.84,-2.18],[.75,-1.9],[.78,-1.79]]),ink],
+    [band(.78,-2.21,.055),ivory],
+  ]);
+  // Broad swept wings with a contrasting inset, mirrored around the nozzle.
+  const fins: [THREE.BufferGeometry,string][] = [];
+  for (const angle of [-1.32,1.32,0]) {
+    const shape=new THREE.Shape();
+    shape.moveTo(-.79,.83);
+    shape.quadraticCurveTo(-1.45,1.82,-2.37,1.8);
+    shape.lineTo(-2.1,1.04);
+    shape.lineTo(-1.78,.67);
+    shape.closePath();
+    const blade=new THREE.ExtrudeGeometry(shape,{depth:.11,bevelThickness:.045,bevelSize:.045,bevelSegments:2,curveSegments:6})
+      .translate(0,0,-.055).rotateY(-Math.PI/2);
+    if (angle===0) blade.scale(1,.86,1);
+    fins.push([blade.rotateZ(angle),indigo]);
+    const tip=new THREE.CapsuleGeometry(.099,.54,3,9).rotateX(Math.PI/2)
+      .translate(0,angle===0?1.45:1.69,-2.1).rotateZ(angle);
+    fins.push([tip,ivory]);
   }
-  const finGeo = mergeGeometries(fins)!;
-  // Flame: cones pointing backwards (tip toward -Z), additive.
-  const flameOuter = new THREE.ConeGeometry(0.4, 1.1, 14, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -2.75);
-  const flameInner = new THREE.ConeGeometry(0.22, 0.7, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -2.6);
-  return { glass, glow, band, nose, finGeo, flameOuter, flameInner };
+  const lights: [THREE.BufferGeometry,string][] = [[band(.59,-2.206,.053),'#43faff']];
+  for(let j=0;j<12;j++){
+    lights.push([new THREE.BoxGeometry(.105,.185,.07).translate(0,.68,-2.235).rotateZ(j*Math.PI/6),'#ffbd3d']);
+  }
+  for(const sign of [-1,1]){
+    const rail = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(sign*.8,-.46,-1.12),new THREE.Vector3(sign*.94,-.48,0),new THREE.Vector3(sign*.8,-.43,.99)]);
+    fins.push([new THREE.TubeGeometry(rail,12,.12,8),hotPink]);
+    lights.push([new THREE.TubeGeometry(rail,12,.066,8).translate(sign*.093,.072,0),'#fff39c']);
+  }
+  return {
+    canopy,nose,engine,fins:enamel(fins),lights:enamel(lights),
+    flame:hull([[0,-1.65],[.26,-1.02],[.49,-.42],[.46,0]],16),
+    core:hull([[0,-1.15],[.29,-.65],[.36,-.22],[.32,0]],16),
+  };
 })();
 const shellMats = {
-  glass: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff5fc8').multiplyScalar(1.2), transparent: true, opacity: 0.2, depthWrite: false }),
-  glow: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff7ad9').multiplyScalar(2), transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.BackSide }),
-  trim: new THREE.MeshStandardMaterial({ color: '#f4f6fb', roughness: 0.35, metalness: 0.2, emissive: '#444a66' }),
-  fin: new THREE.MeshStandardMaterial({ color: '#6a3df0', roughness: 0.45, metalness: 0.1, emissive: '#2a1480' }),
-  flameOuter: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff7a1a').multiplyScalar(2.2), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
-  flameInner: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe98a').multiplyScalar(2.6), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  glass:new THREE.MeshStandardMaterial({color:'#5cdfff',transparent:true,opacity:.22,roughness:.17,depthWrite:false}),
+  flame:new THREE.MeshBasicMaterial({color:'#ff691c',transparent:true,opacity:.65,depthWrite:false,side:THREE.DoubleSide}),
+  core:new THREE.MeshBasicMaterial({color:new THREE.Color('#ffeb7b').multiplyScalar(2),side:THREE.DoubleSide}),
 };
-
 export interface RocketShell {
   /** Add as a child of the kart's root group. Hidden while inactive. */
   object: THREE.Object3D;
@@ -539,28 +517,19 @@ export interface RocketShell {
   update(dt: number, timeSeconds: number, on: boolean, timeLeft: number): void;
 }
 
-/** The glowing capsule with fins and a flame trail that wraps the kart while it is a Rocket (about 4.5 m long, 2.2 m wide). */
+/** The glowing capsule with fins and a flame trail that wraps the kart while it is a Rocket (about 5 m long, 3.6 m wide). */
 export function buildRocketShell(): RocketShell {
   const root = new THREE.Group();
   root.visible = false;
   const body = new THREE.Group(); // centred round the kart's body and scaled for the grow/pop animation
-  body.position.set(0, 0.55, 0.15);
+  body.position.set(0,1.11,.08);
   root.add(body);
   const p = shellParts;
-  body.add(new THREE.Mesh(p.glass, shellMats.glass), new THREE.Mesh(p.glow, shellMats.glow));
-  for (const z of [0.6, -0.9]) {
-    const b = new THREE.Mesh(p.band, shellMats.trim);
-    b.position.z = z;
-    body.add(b);
-  }
-  const nose = new THREE.Mesh(p.nose, shellMats.trim);
-  nose.position.z = 2.15;
-  body.add(nose);
-  const fins = new THREE.Mesh(p.finGeo, shellMats.fin);
-  fins.position.z = -1.45;
-  body.add(fins);
-  const flame = new THREE.Group();
-  flame.add(new THREE.Mesh(p.flameOuter, shellMats.flameOuter), new THREE.Mesh(p.flameInner, shellMats.flameInner));
+  body.add(new THREE.Mesh(p.canopy, shellMats.glass),new THREE.Mesh(p.nose, ceramic),
+    new THREE.Mesh(p.engine, ceramic),new THREE.Mesh(p.fins, ceramic),new THREE.Mesh(p.lights,luminous));
+  const flame=new THREE.Group();
+  flame.position.z=-2.16;
+  flame.add(new THREE.Mesh(p.flame,shellMats.flame),new THREE.Mesh(p.core,shellMats.core));
   body.add(flame);
   // The glass is see-through on purpose: the kart and driver are visible inside. Never cast shadows from the shell.
   body.traverse((o) => {
@@ -583,7 +552,7 @@ export function buildRocketShell(): RocketShell {
       const sputter = timeLeft < 0.5 && on ? 0.5 + 0.5 * Math.sin(t * 60) : 1;
       const f = (0.85 + Math.sin(t * 47) * 0.12 + Math.sin(t * 31) * 0.08) * sputter;
       flame.scale.set(1 + Math.sin(t * 53) * 0.06, 1 + Math.sin(t * 61) * 0.06, f);
-      shellMats.glow.opacity = 0.14 + Math.sin(t * 9) * 0.04;
+      flame.rotation.z = t * 6;
     },
   };
 }
@@ -592,36 +561,51 @@ export function buildRocketShell(): RocketShell {
 // Storm cloud: the dark cloud and lightning bolt over a kart that was just struck
 // ---------------------------------------------------------------------------
 
-// Each puff is shaded by height in its own vertex colours (dark belly, lighter top), and drawn unlit: scene lighting and
-// fog would wash a dark cloud out to the pale sky colour. During the strike the whole cloud flashes brighter.
+// The violet rim and the reflected light underneath are baked into each
+// lobe. Unlit shading keeps the silhouette intact on the brightest courses.
 const cloudPuffGeo = (() => {
-  const g = new THREE.SphereGeometry(1, 14, 10);
-  const pos = g.getAttribute('position');
-  const col = new Float32Array(pos.count * 3);
-  const dark = new THREE.Color('#1a1c34');
-  const light = new THREE.Color('#4b4f7c');
+  const g = new THREE.SphereGeometry(1, 20, 14);
+  const pos = g.attributes.position;
+  const colors = new Float32Array(pos.count*3);
+  const night = new THREE.Color('#26204d'), edge = new THREE.Color('#c4baff');
+  const sky = new THREE.Color('#8274da'), under = new THREE.Color('#48e1ff');
   const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    c.copy(dark).lerp(light, Math.max(0, Math.min(1, (pos.getY(i) + 1) / 2)));
-    col.set([c.r, c.g, c.b], i * 3);
+  for (let i=0; i<pos.count; i++) {
+    const h = pos.getY(i);
+    c.copy(night).lerp(sky, Math.max(0,h+.18)**2*.67)
+      .lerp(edge,Math.max(0,(h-.75)*4)**2*.82)
+      .lerp(under,Math.max(0,(-h-.53)/.47)**2);
+    c.toArray(colors,3*i);
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('color',new THREE.BufferAttribute(colors,3));
   return g;
 })();
-const cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.97, fog: false });
-const boltMat = new THREE.MeshBasicMaterial({
-  color: new THREE.Color('#fff7b0').multiplyScalar(3), // above 1.0: blooms
-  transparent: true,
-  opacity: 1,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  side: THREE.DoubleSide,
-  fog: false,
-});
-/** Height of the cloud above the kart (m), and the number of zig-zag segments of the bolt. */
 export const CLOUD_HEIGHT = 5.2;
-const BOLT_SEGMENTS = 9;
 
+// Three-dimensional stepped discharges remain visible from every camera.
+// The side branches split at the elbows of the main bolt.
+const discharge = (() => {
+  const parts:[THREE.BufferGeometry,string][]=[];
+  const branch=(path:number[][],width:number,color:string)=>{
+    for(let i=1;i<path.length;i++){
+      const a=new THREE.Vector3(...path[i-1]), b=new THREE.Vector3(...path[i]);
+      const d=b.clone().sub(a);
+      const end=i===path.length-1;
+      const piece=new THREE.CylinderGeometry(end ? .012 : width*.83,width,d.length()+.06,6);
+      piece.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize()));
+      piece.translate(...a.lerp(b,.5).toArray());
+      parts.push([piece,color]);
+    }
+  };
+  branch([[.33,5.23,0],[-.51,3.32,.11],[.46,3.49,-.18],[-.34,1.86,.18],[.16,2.03,.08],[0,.44,0]],.185,'#fff589');
+  for(let j=0;j<3;j++){
+    const a=j*2*Math.PI/3;
+    const p=(r:number,y:number)=>[Math.cos(a)*r,y,Math.sin(a)*r];
+    branch([[.46,3.49,-.18],p(1.14,2.81),p(.99,2.52),p(1.79,1.93)],.063,'#9bfaff');
+    branch([p(1.1,4.82),p(1.65,4.23),p(1.42,4.17),p(1.86,3.61)],.084,'#fefaff');
+  }
+  return enamel(parts);
+})();
 export interface StormCloud {
   /** Add to the SCENE (not to the kart: it must not shrink with the kart). Hidden while inactive. */
   object: THREE.Object3D;
@@ -633,55 +617,23 @@ export interface StormCloud {
 export function buildStormCloud(): StormCloud {
   const root = new THREE.Group();
   root.visible = false;
-  // A fluffy flat-bottomed cloud from squashed spheres.
-  const cloud = new THREE.Group();
-  for (const [x, y, z, r] of [[0, 0, 0, 1.5], [-1.5, -0.15, 0.2, 1.1], [1.5, -0.1, -0.1, 1.15], [0.6, 0.55, 0.3, 1.0], [-0.7, 0.45, -0.3, 0.95], [0.1, -0.2, -0.9, 1.0], [0.1, -0.15, 0.95, 0.95]]) {
-    const m = new THREE.Mesh(cloudPuffGeo, cloudMat);
-    m.position.set(x, y, z);
-    m.scale.set(r, r * 0.66, r);
-    m.castShadow = false;
-    cloud.add(m);
+  const cloudMat = new THREE.MeshBasicMaterial({vertexColors:true,fog:false});
+  const boltMat = new THREE.MeshBasicMaterial({vertexColors:true,fog:false});
+  const cloud=new THREE.Group();
+  for (const [x,y,z,r] of [[0,.49,.03,1.4],[-1.79,-.11,.05,.92],[1.7,-.09,.08,.94],
+      [.95,.21,.45,1.08],[-1.01,.18,-.42,1.1],[.42,-.22,-.77,1.24],[-.43,-.19,.79,1.25]]) {
+    const puff=new THREE.Mesh(cloudPuffGeo,cloudMat);
+    puff.position.set(x,y,z);
+    puff.scale.set(r,.87*r,r);
+    cloud.add(puff);
   }
   cloud.position.y = CLOUD_HEIGHT;
   root.add(cloud);
-  // Two crossed ribbons make the bolt visible from every side. Positions are rewritten a few times per second.
-  const boltGeo = new THREE.BufferGeometry();
-  const verts = new Float32Array(2 * BOLT_SEGMENTS * 2 * 3);
-  boltGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-  const idx: number[] = [];
-  for (let s = 0; s < 2; s++) {
-    for (let i = 0; i < BOLT_SEGMENTS - 1; i++) {
-      const a = (s * BOLT_SEGMENTS + i) * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-  }
-  boltGeo.setIndex(idx);
-  const bolt = new THREE.Mesh(boltGeo, boltMat);
-  bolt.frustumCulled = false;
+  const bolt = new THREE.Mesh(discharge,boltMat);
   root.add(bolt);
-  let boltClock = 0;
-  const rebuildBolt = () => {
-    const pos = boltGeo.getAttribute('position') as THREE.BufferAttribute;
-    let jx = 0;
-    let jz = 0;
-    for (let i = 0; i < BOLT_SEGMENTS; i++) {
-      const u = i / (BOLT_SEGMENTS - 1);
-      const y = CLOUD_HEIGHT - 0.6 - u * (CLOUD_HEIGHT - 0.6 - 0.4);
-      jx = i === BOLT_SEGMENTS - 1 ? 0 : jx * 0.5 + (Math.random() - 0.5) * 1.3 * (1 - u * 0.4);
-      jz = i === BOLT_SEGMENTS - 1 ? 0 : jz * 0.5 + (Math.random() - 0.5) * 1.3 * (1 - u * 0.4);
-      const w = 0.2 * (1 - u * 0.5);
-      // Ribbon 0 spreads along x, ribbon 1 along z.
-      pos.setXYZ(i * 2, jx - w, y, jz);
-      pos.setXYZ(i * 2 + 1, jx + w, y, jz);
-      pos.setXYZ((BOLT_SEGMENTS + i) * 2, jx, y, jz - w);
-      pos.setXYZ((BOLT_SEGMENTS + i) * 2 + 1, jx, y, jz + w);
-    }
-    pos.needsUpdate = true;
-  };
-  rebuildBolt();
   return {
     object: root,
-    update(dt, x, y, z, zap, zapTotal) {
+    update(_dt, x, y, z, zap, zapTotal) {
       root.visible = zap > 0;
       if (!root.visible) return;
       root.position.set(x, y, z);
@@ -692,22 +644,20 @@ export function buildStormCloud(): StormCloud {
       cloud.scale.setScalar(Math.max(0.001, e));
       cloud.position.y = CLOUD_HEIGHT + (1 - e) * 1.5 + Math.sin(age * 9) * 0.06;
       cloud.rotation.y = age * 0.6;
-      // The bolt strikes at 0.12 s and flickers for about 0.5 s (a new jagged shape every ~50 ms).
+      // The bolt strikes at 0.12 s and flickers for about 0.5 s (rotates about every 70 ms).
       const striking = age > 0.12 && age < 0.65;
       bolt.visible = striking;
-      if (striking) {
-        boltClock += dt;
-        if (boltClock > 0.05) {
-          boltClock = 0;
-          rebuildBolt();
-        }
-        boltMat.opacity = 0.55 + 0.45 * Math.abs(Math.sin(age * 70));
+      const pulse = striking ? Math.abs(Math.cos(age*31)) : 0;
+      if(striking) {
+        bolt.rotation.y = Math.floor(age*14)*2.4;
+        bolt.scale.set(1+.11*pulse,1,1+.11*pulse);
+        boltMat.color.setScalar(.86+.36*pulse);
       }
-      // The cloud lights up while the bolt flashes.
-      cloudMat.color.setScalar(striking ? 1.9 : 1);
+      cloudMat.color.setScalar(1+pulse*.64);
     },
     dispose() {
-      boltGeo.dispose();
+      cloudMat.dispose();
+      boltMat.dispose();
     },
   };
 }

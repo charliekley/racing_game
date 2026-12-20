@@ -252,6 +252,8 @@ export function sphere(w = 20, h = 14): THREE.BufferGeometry {
   }
   ringGridIndices(idx, h + 1, w);
   const g = finish(pos, idx);
+  // Exact radial normals avoid broken highlights where all pole vertices meet.
+  g.setAttribute('normal', g.getAttribute('position').clone());
   return g;
 }
 

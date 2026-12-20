@@ -139,6 +139,7 @@ export const autumnSpeedway: TrackDef = {
   offroadWidth: 7,
   bankPerCurvature: 4,
   maxBankDeg: 8,
+  itemRowSpacing: 174,
   walls: [
     // Wooden guard rails along the high road (a wall on a bridge stands at the deck edge).
     { from: at('rootRamp') + 0.6, to: at('ropeBridge'), side: 'both' },
@@ -156,6 +157,7 @@ export const autumnSpeedway: TrackDef = {
     { at: at('plungeTop') + 0.3, length: 14, height: 1.0, shape: 'hump' },
   ],
   boostPads: [
+    { at: at('branchRoad') - 0.25, offset: -0.52, length: 8, width: 3.5 }, // set up the rope bridge
     { at: at('crownDeck') + 0.1, offset: 0, length: 8, width: 5 }, // speed for the crown jump
   ],
   laps: 3,

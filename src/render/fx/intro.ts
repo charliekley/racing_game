@@ -106,6 +106,14 @@ export class Flyover {
     const p1 = ahead(1);
     this.look.set(lerp(p0.x, p1.x), lerp(p0.y, p1.y) + 1, lerp(p0.z, p1.z));
 
+    // The gallery roof fills the usual opening shot. Sweep over the midway
+    // towards the wheel, then descend behind the grid before the lights.
+    if (track.def.name === 'Midnight Midway') {
+      const v = smooth(u / .87);
+      this.pos.set(-46 + 82*v, 74 - 58*v, -258 + 41*v);
+      this.look.set(64 - 10*v, 25 - 18*v, -89 - 94*v);
+    }
+
     // Low-pass filter (exponential smoothing, time constant 0.35 s): the camera glides like it is on a crane.
     const dt = this.lastT === null ? 0 : Math.max(0, this.t - this.lastT);
     this.lastT = this.t;

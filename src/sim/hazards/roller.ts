@@ -45,6 +45,7 @@ const timeFor = (d: number) => (-V0 + Math.sqrt(V0 * V0 + 2 * ACCEL * d)) / ACCE
 
 export class Roller implements Hazard {
   readonly kind = 'roller' as const;
+  readonly skin?: RollerDef['skin'];
   readonly s: number;
   readonly radius: number;
   /** Direction the ball rolls in the world (unit vector in the XZ plane). */
@@ -70,6 +71,7 @@ export class Roller implements Hazard {
     private readonly track: Track,
   ) {
     this.period = def.period;
+    this.skin = def.skin;
     this.phase = def.phase ?? 0;
     this.radius = def.radius ?? DEFAULT_RADIUS;
     this.side = (def.from ?? 1) < 0 ? -1 : 1;

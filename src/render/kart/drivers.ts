@@ -34,8 +34,8 @@ const PENGUIN_WHITE = '#f7f9ff';
 export class Piece {
   readonly b = new PartBuilder();
   // Three ellipsoid qualities: big shapes (heads, bellies) need many segments to look round.
-  private readonly sphBig = sphere(26, 18);
-  private readonly sph = sphere(16, 12);
+  private readonly sphBig = sphere(32, 22);
+  private readonly sph = sphere(18, 14);
   private readonly sphLo = sphere(8, 6);
   /**
    * Sphere quality for a part. `lo` = true/'low' forces the coarse sphere, 'mid' forces the medium one
@@ -199,8 +199,8 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       }
     },
     face: (c) => ({
-      eye: { x: 0.12, y: 0.31, z: 0.235, r: 0.077 },
-      white: EYE_WHITE, iris: '#46b86f', pupil: EYE_DARK, pupilK: 0.42, slit: 0.4, lid: c.P,
+      eye: { x: 0.12, y: 0.31, z: 0.247, r: 0.084 },
+      white: EYE_WHITE, iris: '#46b86f', pupil: EYE_DARK, pupilK: 0.49, slit: 0.85, lid: c.P,
       brow: { color: '#7a6d64', maxY: 0.47, surfZ: ellipsoidZ(HEAD_C, [0.32, 0.26, 0.26]) },
       mouth: { y: 0.2, w: 0.07, color: '#8a7f78', inside: '#7a2a3a', surfZ: ellipsoidZ(HEAD_C, [0.32, 0.26, 0.26]) },
     }),
@@ -358,8 +358,8 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       // (Sly slanted eyes with amber irises, brows and the mouth come from the face.)
     },
     face: () => ({
-      eye: { x: 0.115, y: 0.31, z: 0.215, r: 0.07 },
-      white: EYE_WHITE, iris: '#e9a21e', pupil: EYE_DARK, pupilK: 0.4, slit: 0.55, slant: -0.35, lid: '#e8742c',
+      eye: { x: 0.115, y: 0.31, z: 0.223, r: 0.078 },
+      white: EYE_WHITE, iris: '#e9a21e', pupil: EYE_DARK, pupilK: 0.5, slit: 0.82, slant: -0.35, lid: '#e8742c',
       brow: { color: '#3a241b', maxY: 0.46, surfZ: ellipsoidZ(HEAD_C, [0.31, 0.25, 0.25]) },
       mouth: { y: 0.185, w: 0.065, color: '#3a241b', inside: '#5a1c1c', surfZ: ellipsoidZ([0, 0.2, 0.25], [0.11, 0.085, 0.16]) },
     }),
@@ -417,7 +417,7 @@ const SPECIES: Record<Species, SpeciesBuild> = {
     },
     face: (c) => ({
       eye: { x: 0.125, y: 0.365, z: 0.2, r: 0.077 },
-      white: EYE_WHITE, iris: '#e8c326', pupil: EYE_DARK, pupilK: 0.42, slit: 0.4, lid: c.P,
+      white: EYE_WHITE, iris: '#e8c326', pupil: EYE_DARK, pupilK: 0.49, slit: 0.85, lid: c.P,
       brow: { color: c.D, thick: 0.22, maxY: 0.52, surfZ: ellipsoidZ(HEAD_C, [0.28, 0.25, 0.27]) },
       mouth: { y: 0.165, w: 0.115, color: '#1f3d34', inside: '#4a1a24', surfZ: ellipsoidZ([0, 0.2, 0.3], [0.17, 0.12, 0.2]) },
     }),
@@ -574,6 +574,67 @@ function buildArm(sleeve: string, hand: string, surf: Surf, glove: boolean): THR
  * How much bigger than the plain model each species' head is drawn (chunky cartoon proportions, so faces
  * stay readable from the chase camera and in 4-way split screen). The model scales the head pivot by this.
  */
+// Identity details seen from both the picker and the chase camera. These
+// are merged into the head mesh and move with it, including on lower LODs.
+function signature(p: Piece, species: Species): void {
+  const cream = '#fff2cf';
+  switch (species) {
+    case 'chick': // swept feather crest
+      p.e([0, 0.539, -0.065], [0.061, 0.048, 0.16], '#ff9c25', SURF.fur, [0.38, 0, 0]);
+      p.e([0.052, 0.519, -0.06], [0.044, 0.04, 0.14], '#ffba31', SURF.fur, [0.34, -0.32, 0]);
+      break;
+    case 'cat': // silk bow at the base of one ear
+    case 'elephant': {
+      const x = species === 'cat' ? -0.18 : -0.21;
+      const y = species === 'cat' ? 0.466 : 0.486;
+      for (const side of [-1, 1]) {
+        p.e([x + side * 0.058, y - side * 0.013, 0.115], [0.067, 0.061, 0.036], '#ef3971', SURF.matte, [0, 0, -side * 0.35]);
+      }
+      p.e([x, y, 0.143], [0.034, 0.038, 0.028], '#ffb63a', SURF.gloss);
+      break;
+    }
+    case 'frog':
+      p.ep([0.15, 0.326, -0.163], [0.046, 0.036, 0.023], '#317d59', SURF.fur, [0.4, -0.5, 0]);
+      p.e([0, 0.32, -0.212], [0.055, 0.041, 0.022], '#b6ec54', SURF.fur);
+      break;
+    case 'astronaut':
+      for (const dx of [-0.043, 0.043]) {
+        const arc: V3[] = [];
+        for (let j = 0; j <= 8; j++) {
+          const a = -2.06 + j * 0.32;
+          arc.push([dx, 0.3 + 0.333 * Math.cos(a), 0.333 * Math.sin(a)]);
+        }
+        p.line(arc, 0.018, dx < 0 ? '#ff6339' : '#248aff', SURF.gloss);
+      }
+      break;
+    case 'robot':
+      p.rbox([0, 0.285, -0.215], [0.32, 0.14, 0.026], 0.01, '#192544');
+      for (let i = -2; i <= 2; i++) p.rbox([i * 0.051, 0.285, -0.231], [0.029, 0.077, 0.012], 0.005, i < 2 ? '#33e3ce' : '#ffab30', SURF.glow);
+      break;
+    case 'fox':
+      p.ep([0.207, 0.18, 0.167], [0.11, 0.065, 0.057], cream, SURF.fur, [0, 0.5, 0.21]);
+      p.ep([0.157, 0.195, -0.139], [0.088, 0.052, 0.05], cream, SURF.fur, [0, -0.6, 0.5]);
+      break;
+    case 'bear': // vintage rally headset
+    case 'rhino': {
+      const y = species === 'bear' ? 0.286 : 0.268;
+      p.ep([0.322, y, 0], [0.057, 0.11, 0.101], '#26233a', SURF.rubber);
+      p.ep([0.359, y, 0], [0.036, 0.088, 0.083], '#ff5834', SURF.gloss);
+      p.ep([0.388, y, 0], [0.015, 0.038, 0.038], cream, SURF.gloss);
+      break;
+    }
+    case 'penguin':
+      p.ep([0.214, 0.232, -0.146], [0.078, 0.028, 0.029], '#ffad33', SURF.fur, [0, 0.88, 0.18]);
+      break;
+    case 'owl':
+      p.ep([0.177, 0.44, 0.193], [0.132, 0.036, 0.043], cream, SURF.fur, [0, 0.47, 0.26]);
+      break;
+    case 'dino':
+      p.ep([0.226, 0.28, -0.125], [0.025, 0.049, 0.053], '#207965', SURF.fur, [0, 0.58, 0]);
+      break;
+  }
+}
+
 export const HEAD_SCALE: Record<Species, number> = {
   chick: 1.42, cat: 1.4, frog: 1.32, astronaut: 1.2, robot: 1.24, fox: 1.4, bear: 1.34, dino: 1.34, penguin: 1.4, owl: 1.3, rhino: 1.28, elephant: 1.2,
 };
@@ -583,15 +644,27 @@ export const HEAD_SCALE: Record<Species, number> = {
  * The neutral copy is the mesh; the others are stored as morph targets (differences to neutral), in the order
  * of FACE_POSES (see face.ts and expression.ts).
  */
-function buildHead(def: SpeciesBuild, c: Palette): THREE.BufferGeometry {
+function buildHead(def: SpeciesBuild, c: Palette, species: Species): THREE.BufferGeometry {
   const spec = def.face(c);
   const make = (f: FacePose): THREE.BufferGeometry => {
     const piece = new Piece();
     def.head(piece, c);
+    signature(piece, species);
     addFace(piece, spec, f);
     return piece.build();
   };
   const head = make(NEUTRAL_POSE);
+  // Permanent warm crown light and cool bounce under the jaw, baked into
+  // the vertex paint. The same colours follow all expression targets.
+  const paint = head.getAttribute('color');
+  const points = head.getAttribute('position');
+  const surf = head.getAttribute('surf');
+  for (let i = 0; i < paint.count; i++) {
+    if (surf.getZ(i) > 0 || surf.getX(i) < 0.3) continue;
+    const u = THREE.MathUtils.clamp((points.getY(i) - 0.04) / 0.53, 0, 1);
+    paint.setXYZ(i, paint.getX(i) * (0.7 + 0.38 * u), paint.getY(i) * (0.65 + 0.39 * u),
+      paint.getZ(i) * (0.84 + 0.15 * u) + 0.013 * (1 - u));
+  }
   const base = head.getAttribute('position');
   const targets = FACE_POSES.map((f) => {
     const g = make(f);
@@ -616,7 +689,7 @@ export function buildDriverGeometries(look: DriverLook): DriverGeometries {
   const torso = new Piece();
   def.torso(torso, c);
   const a = def.arm(c);
-  return { torso: torso.build(), head: buildHead(def, c), arm: buildArm(a.sleeve, a.hand, a.surf ?? SURF.fur, !!a.glove) };
+  return { torso: torso.build(), head: buildHead(def, c, look.species), arm: buildArm(a.sleeve, a.hand, a.surf ?? SURF.fur, !!a.glove) };
 }
 
 // Unused helper imports kept for quick iteration.

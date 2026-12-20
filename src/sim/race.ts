@@ -403,7 +403,12 @@ export class Race {
     const finished = this.finishOrder.filter((s) => this.racers.get(s)?.finished);
     const rest = [...this.racers.values()]
       .filter((r) => !r.finished && !r.out && !finished.includes(r.slot))
-      .sort((a, b) => b.progress - a.progress)
+      .sort((a, b) => {
+        // Projecting a curved grid onto the centreline introduces millimetres
+        // of error. Keep tied rows in grid order until they reach the line.
+        if (a.progress < 0 && b.progress < 0) return Math.round(b.progress * 10) - Math.round(a.progress * 10);
+        return b.progress - a.progress;
+      })
       .map((r) => r.slot);
     const out = (this.knockout?.eliminated ?? []).map((e) => e.slot).reverse();
     return [...finished, ...rest, ...out];

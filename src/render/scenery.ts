@@ -28,7 +28,7 @@ import * as THREE from 'three';
 import type { Track, TrackSample } from '../sim/track';
 import type { TrackDef } from '../track/types';
 import { biomeFor as planBiomeFor, hexToHsl, planScenery, Site, type Biome, type SceneryPlan } from '../track/sceneryPlan';
-import { BANNER_LOGO, bannerTexture, checkerTexture, seededRandom } from './textures';
+import { bannerTexture, checkerTexture, seededRandom } from './textures';
 import { ChunkBatch, LodBatch, envQuality } from './env/batch';
 import { ENV_TIME, bannerMaterial, clothMaterial, glowMaterial, propMaterial, watchQuality } from './env/materials';
 import { buildPropSet, disposePropSet, type Style, VARIANTS } from './env/props';
@@ -37,6 +37,7 @@ import { backdropMaterial, cloudGeo, hillGeo, mountainGeo, skylineGeo, type Back
 import { forestBackdropGeo } from './env/treetop';
 import { matrix, merge, paint, scratch } from './env/geo';
 import { boxPart, flagGeo, polePart } from './env/parts';
+import { addCourseGates, addApexBoards } from './env/courseGates';
 import { addExtras } from './env/extras';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
@@ -146,6 +147,8 @@ export function buildScenery(track: Track, plan: SceneryPlan = planScenery(track
   addGroundDetail(site, plan, near, detail, style, rnd, def.scenery.trees);
 
   // ---- structures ---------------------------------------------------------
+  addCourseGates(track, batches);
+  addApexBoards(track, batches);
   const trackside = makeTrackside(look);
   for (const gs of plan.grandstands) addGrandstand(gs, batches, look);
   for (const hs of plan.houses) addHouse(hs, batches, look);
@@ -252,12 +255,12 @@ function buildBackdrop(site: Site, style: Style, def: TrackDef, rnd: () => numbe
   if (def.scenery.openSky) return out;
   const horizon = new THREE.Color(def.theme.horizon);
   // Palm Plaza: a mall in a city, not in the mountains: only a hazy skyline all round (the building shell hides it from inside).
-  if (def.scenery.mall) {
+  if (def.scenery.mall || def.theme.mood === "night") {
     const skyline: THREE.BufferGeometry[] = [];
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 + 0.3;
-      const dist = site.radius + 300;
-      const g = skylineGeo(rnd, 24, 330, horizon, false);
+      const dist = site.radius + (def.theme.mood === "night" ? 135 : 300);
+      const g = skylineGeo(rnd, 24, 330, horizon, def.theme.mood === "night");
       g.applyMatrix4(matrix(site.cx + Math.cos(a) * dist, 0, site.cz + Math.sin(a) * dist, 1, 1, 1, -a + Math.PI / 2));
       skyline.push(g);
     }
@@ -449,12 +452,6 @@ export function buildGantry(s: TrackSample, halfSpan: number): THREE.Group {
   beam.castShadow = true;
   g.add(beam);
 
-  // Logo panels on both faces of the beam (karts approach from -z).
-  const logos = new ChunkBatch(1000, true);
-  const plane = new THREE.PlaneGeometry(1, 1);
-  logos.add(plane, f.clone().multiply(matrix(0, 6.2, -0.21, 5.2, 1.3, 1, Math.PI)), white, BANNER_LOGO);
-  logos.add(plane, f.clone().multiply(matrix(0, 6.2, 0.21, 5.2, 1.3, 1, 0)), white, BANNER_LOGO);
-  g.add(logos.build(bannerMaterial(bannerTexture()), false));
   return g;
 }
 

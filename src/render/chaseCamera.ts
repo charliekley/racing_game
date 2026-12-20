@@ -15,6 +15,7 @@
  * `lookAt`. FOV (field of view) is the vertical angle it sees: widening it
  * makes things at the edges stretch away, which reads as speed.
  */
+import { previousWeight } from './ride';
 import * as THREE from 'three';
 import { CAMERA, KART } from '../sim/config';
 import { lerpAngle, type InterpolatedKart } from './kartView';
@@ -45,6 +46,9 @@ export class ChaseCamera {
   private fov: number = CAMERA.fovBase;
   private initialized = false;
   private tmp = new THREE.Vector3();
+  private lastEye = new THREE.Vector3();
+  private lastAim = new THREE.Vector3();
+  private aim = new THREE.Vector3();
   private camHeading = 0;
   private roll = 0;
   private boostBlend = 0; // 0..1 smoothed "boosting"
@@ -67,6 +71,8 @@ export class ChaseCamera {
   /** Jump straight to the target next update (e.g. after a respawn). */
   snap(): void {
     this.initialized = false;
+    this.trauma = this.roll = 0;
+    this.fov = CAMERA.fovBase;
     this.boostBlend = this.airBlend = this.cannonBlend = this.slopeBlend = 0;
     this.orbiting = false;
   }
@@ -167,6 +173,7 @@ export class ChaseCamera {
       lookY += this.slopeBlend * 9 * this.slopePitch;
     }
 
+    this.aim.set(lookX, lookY, lookZ);
     if (!this.initialized) {
       this.pos.copy(desired);
       this.look.set(lookX, lookY, lookZ);
@@ -174,9 +181,15 @@ export class ChaseCamera {
     } else {
       // Orbit and cannon shots follow loosely; normal driving stays tight.
       const posLag = state.finished ? 0.35 : CAMERA.followLag * (1 + this.cannonBlend);
-      this.pos.lerp(desired, 1 - Math.exp(-dt / posLag));
-      this.look.lerp(this.tmp.set(lookX, lookY, lookZ), 1 - Math.exp(-dt / (state.finished ? 0.2 : 0.06)));
+      const eyeStep = dt / posLag;
+      const aimStep = dt / (state.finished ? 0.2 : 0.06);
+      this.pos.lerp(desired, -Math.expm1(-eyeStep))
+        .addScaledVector(this.lastEye.sub(desired), previousWeight(eyeStep));
+      this.look.lerp(this.aim, -Math.expm1(-aimStep))
+        .addScaledVector(this.lastAim.sub(this.aim), previousWeight(aimStep));
     }
+    this.lastEye.copy(desired);
+    this.lastAim.copy(this.aim);
     if (groundAt) {
       const ground = groundAt(this.pos.x, this.pos.z);
       if (ground !== null) this.pos.y = Math.max(this.pos.y, ground + CAMERA_GROUND_CLEARANCE);

@@ -47,15 +47,15 @@ const pt = (x: number, z: number, h: number, name?: string): RoutePoint => ({ na
 const route: RoutePoint[] = [
   // ---- Start line and the first S-bends (heading east along the foot of the mountain) ----
   pt(-90, -310, 0, 'start'),
-  pt(-40, -318, 0), // swing right...
-  pt(10, -302, 0.5), // ...and left
-  pt(60, -318, 1),
+  pt(-40, -318, 2.0), // swing right...
+  pt(10, -302, 4.5), // ...and left
+  pt(60, -318, 3.0),
   pt(112, -302, 1.5),
   // ---- Hairpin 1 (left, east -> west) ----
   pt(156, -310, 2, 'hairpin1'),
-  pt(190, -298, 3),
-  pt(201, -272, 4),
-  pt(190, -246, 5),
+  pt(190, -298, 4.5),
+  pt(201, -272, 7.0),
+  pt(190, -246, 6.5),
   pt(158, -234, 6, 'leg1'),
   // ---- Climb, leg 1: west, as S-bends ----
   pt(110, -241, 8),
@@ -64,7 +64,7 @@ const route: RoutePoint[] = [
   // ---- Hairpin 2 (right, west -> east) ----
   pt(-10, -231, 12, 'hairpin2'),
   pt(-34, -222, 12.6),
-  pt(-44, -199, 13.2),
+  pt(-47, -199, 13.2),
   pt(-34, -176, 13.8),
   pt(-10, -167, 14.6, 'leg2'),
   // ---- Climb, leg 2: a short run east, then a left sweeper north up the ramp ----
@@ -79,9 +79,9 @@ const route: RoutePoint[] = [
   pt(30.6, 50, 27),
   // ---- The far rim: the landing, then a sweep west and the winding descent ----
   pt(31, 92, 27, 'land'),
-  pt(28, 116, 26.5), // cliff on the crater side (left)
-  pt(10, 136, 25.8),
-  pt(-18, 144, 25),
+  pt(28, 116, 29.0), // cliff on the crater side (left)
+  pt(10, 136, 30.8),
+  pt(-18, 144, 27.5),
   pt(-52, 134, 24.2, 'sweep'), // cliff on the outer side (right)
   pt(-88, 124, 23.4), // S-bends down the far slope
   pt(-124, 97, 22.6),
@@ -92,10 +92,10 @@ const route: RoutePoint[] = [
   // ---- The chasm run: a straight with a boost pad, the chasm kicker and a double kicker ----
   pt(-284, -8, 11.5, 'chasmRun'),
   pt(-290, -70, 9.5), // boost pad, then the kicker over the chasm
-  pt(-290, -130, 7.5, 'doubleKicker'),
+  pt(-290, -130, 9.0, 'doubleKicker'),
   // ---- Back to the line: S-bends ----
-  pt(-282, -190, 5.8),
-  pt(-258, -228, 4.2),
+  pt(-282, -190, 8.8),
+  pt(-258, -228, 5.7),
   pt(-222, -252, 3),
   pt(-192, -284, 2),
   pt(-150, -300, 1, 'home'),
@@ -126,12 +126,13 @@ const geyser = (position: number, offset: number, phase: number): GeyserDef => (
 
 export const emberPeaks: TrackDef = {
   name: 'Ember Peaks',
-  blurb: 'Climb a volcano, get fired across the crater by the cannon, leap the chasm and dodge the lava geysers.',
+  blurb: 'Thread the foundry presses, fly through the furnace rings and catch a crate over the lava cut.',
   points,
   width: 14,
   offroadWidth: 8,
-  bankPerCurvature: 4,
-  maxBankDeg: 8,
+  bankPerCurvature: 5.4,
+  maxBankDeg: 11,
+  itemRowSpacing: 178,
   walls: [
     // Hairpin barriers on the outside of both switchback turns.
     { from: at('hairpin1') + 0.3, to: at('leg1') - 0.3, side: 'outer' },
@@ -147,12 +148,21 @@ export const emberPeaks: TrackDef = {
     { from: at('doubleKicker') - 1.1, to: at('doubleKicker') - 0.1, side: 'both' },
   ],
   ramps: [
+    { at: 39.25, length: 16, height: 1.2, shape: 'hump' },
     { at: 2.5, length: 8, height: 1.0 }, // warm-up kicker on the start S-bends
     { at: 11.5, length: 8, height: 1.0 }, // small kicker on the first climbing leg
     { at: at('doubleKicker') - 0.9, length: 10, height: 2.4, gap: 12, gapKind: 'void', shape: 'kicker' }, // the chasm
     { at: at('doubleKicker') + 0.3, length: 24, height: 1.4, shape: 'double' }, // double kicker after the chasm
   ],
+  floatingItemRows: [{ at: 36.56, lift: 3.35 }],
   boostPads: [
+    { at: 4.32, offset: 0.43, length: 8, width: 4.1 },
+    { at: 26.65, offset: -0.43, length: 8, width: 4.1 },
+    { at: 38.3, offset: 0.46, length: 8, width: 4.1 },
+    // Optional outside lines. An early drift release sets up the exit pad.
+    { at: 3.32, offset: -0.56, length: 8, width: 3.6 },
+    { at: at('leg2') + 0.18, offset: 0.54, length: 8, width: 3.6 },
+    { at: at('home') - 0.84, offset: -0.52, length: 8, width: 3.6 },
     { at: at('chasmRun') + 0.5, offset: 0, length: 8, width: 5 }, // speed for the chasm
     { at: at('land') + 4.4, offset: 0, length: 8, width: 5 }, // down the far rim: keep the speed up
   ],
@@ -175,7 +185,7 @@ export const emberPeaks: TrackDef = {
     { from: at('land') + 2.6, to: at('sweep') + 0.4, side: 'right', edge: 15 }, // outer slope
   ],
   // THE CANNON: mandatory. The mouth is at the pad, the target is the far rim: 190 m apart, about 170 m of it air.
-  cannons: [{ at: at('pad'), offset: 0, target: { at: at('land'), offset: 0 }, flightTime: 4.4, apex: 16, mandatory: true }],
+  cannons: [{ at: at('pad'), offset: 0, target: { at: at('land'), offset: 0 }, flightTime: 4.4, apex: 28, mandatory: true }],
   // Five slalom pairs: two geysers about 30 m apart on opposite sides of the road, erupting at different
   // times, so you swing from one lane to the other. They sit on gentle parts of the road (never on an apex,
   // a jump or the knife-edge ridge) and every pair has a different phase.

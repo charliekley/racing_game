@@ -161,6 +161,7 @@ export class Game {
   seriesRoster: ReadonlyMap<number, BotEntry> | null = null;
   private loop: FixedStepLoop;
   private elapsed = 0;
+  private visualTime = 0;
   private resultsShown = false;
   private doneAt: number | null = null;
   private statusTimer = 0;
@@ -559,8 +560,9 @@ export class Game {
     const sdt = dt * timeScale; // "slowed" seconds: particles and the camera follow the slow motion too
     const alpha = intro ? 1 : this.loop.advance(sdt);
     const race = this.world.race!;
-    this.trackView.update(this.elapsed);
-    this.cannonView?.update(this.elapsed, dt);
+    this.visualTime += sdt;
+    this.trackView.update(this.visualTime, intro ? undefined : race.time);
+    this.cannonView?.update(this.visualTime, sdt);
 
     // Item boxes spin and bob (hidden while waiting to respawn); item objects follow the sim.
     const items = this.world.items!;
@@ -575,9 +577,9 @@ export class Game {
     items.boxes.forEach((b, i) => {
       const mesh = this.boxMeshes[i];
       mesh.visible = b.active;
-      if (b.active) animateItemBox(mesh, this.elapsed, i * 0.9);
+      if (b.active) animateItemBox(mesh, this.visualTime, i * 0.9);
     });
-    this.itemPool.update(items.entityList, this.elapsed);
+    this.itemPool.update(items.entityList, this.visualTime);
     // Effects tied to items: a box smashes into confetti the moment it deactivates; shots leave trails.
     items.boxes.forEach((b, i) => {
       if (this.boxWasActive[i] && !b.active) this.fx.shatterBox(b.x, b.y + 1, b.z);
@@ -593,8 +595,8 @@ export class Game {
       // A dragged shot shows behind the kart (a dragged Slick is its own world object).
       v.kart.trailingItem = ist?.trailing && ist.held && ist.held.id !== 'slick' && ist.held.id !== 'decoy' && !ist.held.pack ? ist.held.id : null;
       v.kart.pack = this.packToShow(items, v.slot);
-      v.kart.update(this.world.prevKarts.get(v.slot)!, this.world.karts.get(v.slot)!, alpha, dt, this.track);
-      this.fx.kartTick(v.slot, v.kart, this.world.karts.get(v.slot)!, dt); // smoke, sparks, skid marks, flames...
+      v.kart.update(this.world.prevKarts.get(v.slot)!, this.world.karts.get(v.slot)!, alpha, sdt, this.track);
+      this.fx.kartTick(v.slot, v.kart, this.world.karts.get(v.slot)!, sdt); // smoke, sparks, skid marks, flames...
       cx += v.kart.pose.x;
       cz += v.kart.pose.z;
     }
@@ -604,8 +606,8 @@ export class Game {
       const ist = items.states.get(b.slot);
       b.kart.trailingItem = ist?.trailing && ist.held && ist.held.id !== 'slick' && ist.held.id !== 'decoy' && !ist.held.pack ? ist.held.id : null;
       b.kart.pack = this.packToShow(items, b.slot);
-      b.kart.update(this.world.prevKarts.get(b.slot)!, k, alpha, dt, this.track);
-      this.fx.kartTick(b.slot, b.kart, k, dt);
+      b.kart.update(this.world.prevKarts.get(b.slot)!, k, alpha, sdt, this.track);
+      this.fx.kartTick(b.slot, b.kart, k, sdt);
     }
     this.updateWrongWay(sdt);
     cx /= Math.max(1, this.views.length);
@@ -661,6 +663,8 @@ export class Game {
         st.speed = k.speed;
         st.boosting = k.boostTime > 0 || k.rocketTime > 0; // (a rocket revs high)
         st.grounded = k.grounded;
+        st.offroad = k.surface === 'offroad';
+        st.turn = k.yawRate;
         st.drift = k.driftDir !== 0 ? 1 + k.driftTier : 0;
         st.silent = !!k.flight || k.respawnTime > 0;
         st.rolling = (items.states.get(slot)?.roulette ?? 0) > 0;

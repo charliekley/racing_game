@@ -174,12 +174,12 @@ export class AudioEngine {
     this.delay = ctx.createDelay(1);
     this.delay.delayTime.value = 0.3;
     const feedback = ctx.createGain();
-    feedback.gain.value = 0.32;
+    feedback.gain.value = 0.21;
     const tone = ctx.createBiquadFilter();
     tone.type = 'lowpass';
     tone.frequency.value = 2400;
     const delayWet = ctx.createGain();
-    delayWet.gain.value = 0.2;
+    delayWet.gain.value = 0.105;
     this.musicIn.connect(this.delay);
     this.delay.connect(tone).connect(feedback).connect(this.delay); // the repeats
     tone.connect(delayWet).connect(this.musicBus);
@@ -194,7 +194,7 @@ export class AudioEngine {
     const verb = ctx.createConvolver();
     verb.buffer = ir;
     const verbWet = ctx.createGain();
-    verbWet.gain.value = 0.2;
+    verbWet.gain.value = 0.14;
     this.musicIn.connect(verb).connect(verbWet).connect(this.musicBus);
   }
 
@@ -409,7 +409,7 @@ export class AudioEngine {
       const t = this.nextStepTime + swingOffset(song, this.nextStep, sec);
       if (!this.muted) {
         for (const n of notesBetween(song, this.nextStep, this.nextStep + 1)) {
-          musicNote(env, t, n.voice, n.midi, n.dur * sec, song);
+          musicNote(env, t, n.voice, n.midi, n.dur * sec, song, n.step, this.tempoMul > 1);
           this.stats.musicNotes++;
         }
       }

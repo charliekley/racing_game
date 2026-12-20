@@ -100,8 +100,9 @@ export class RollerView {
     this.slots = hazards.map((hazard) => ({ hazard, accTrail: 0, accSparkle: 0, accBurst: 0, wasPresent: false }));
     const n = this.slots.length;
 
-    const ballGeo = snowballGeometry();
-    const ballMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, emissive: 0x6f86a6, emissiveIntensity: 0.28 });
+    const carnival = hazards.every(h => 'skin' in h && h.skin === 'carnival');
+    const ballGeo = carnival ? prizeBall() : snowballGeometry();
+    const ballMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: carnival ? .25 : .9, metalness: 0, emissive: carnival ? 0x511034 : 0x6f86a6, emissiveIntensity: 0.28 });
     this.ball = new THREE.InstancedMesh(ballGeo, ballMat, n);
     const shadowGeo = shadowGeometry();
     const shadowMat = new THREE.MeshBasicMaterial({ color: 0x101a2a, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -217,4 +218,22 @@ export class RollerView {
     for (const g of this.geos) g.dispose();
     for (const m of this.mats) m.dispose();
   }
+}
+
+
+// Enamel beach-ball panels, bright end caps and dark piping read as the ball turns.
+function prizeBall() {
+  const g = new THREE.SphereGeometry(1,64,24).toNonIndexed();
+  const uv = g.attributes.uv;
+  const colors = new Float32Array(uv.count*3);
+  const palette = ['#ff2459','#ffed92','#00e4da','#fff8dc'].map(c=>new THREE.Color(c));
+  const seam = new THREE.Color('#502057');
+  for (let i=0;i<uv.count;i+=3) {
+    const u=(uv.getX(i)+uv.getX(i+1)+uv.getX(i+2))/3;
+    const v=uv.getY(i);
+    const tint = v<.12 || v>.88 ? palette[1] : (u*64)%8<1 ? seam : palette[Math.floor(u*8)%4];
+    for(let j=0;j<3;j++) tint.toArray(colors,(i+j)*3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors,3));
+  return g;
 }

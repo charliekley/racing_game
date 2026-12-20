@@ -34,6 +34,7 @@ export function fxScaleFor(q: QualitySettings): number {
 interface KartFx {
   skidValid: [boolean, boolean];
   skidX: [number, number];
+  skidY: [number, number];
   skidZ: [number, number];
   smokeAcc: number;
   flameAcc: number;
@@ -128,7 +129,7 @@ export class GameFx {
   kartTick(slot: number, view: KartView, cur: KartState, dt: number): void {
     let f = this.perKart.get(slot);
     if (!f) {
-      f = { skidValid: [false, false], skidX: [0, 0], skidZ: [0, 0], smokeAcc: 0, flameAcc: 0, starAcc: 0, rocketAcc: 0, lastTier: 0 };
+      f = { skidValid: [false, false], skidX: [0, 0], skidY: [0, 0], skidZ: [0, 0], smokeAcc: 0, flameAcc: 0, starAcc: 0, rocketAcc: 0, lastTier: 0 };
       this.perKart.set(slot, f);
     }
     const p = view.pose;
@@ -137,7 +138,7 @@ export class GameFx {
     const fz = Math.cos(p.heading);
     const speed = Math.abs(p.speed);
     const inCannon = cur.flight !== null;
-    m.root.updateMatrixWorld();
+
 
     // --- Tyre smoke / dust by surface, and skid marks, from the rear wheels ---------
     const drifting = cur.driftDir !== 0 && cur.grounded && !inCannon;
@@ -151,9 +152,16 @@ export class GameFx {
     const puffs = Math.floor(f.smokeAcc);
     f.smokeAcc -= puffs;
 
+    // No need to refresh a whole driver hierarchy for two contact points.
+    // Only transform the root when a wheel will actually leave a mark.
+    if (puffs || drifting) m.root.updateWorldMatrix(true, false);
     for (let w = 0; w < m.rearWheelContacts.length && w < 2; w++) {
+      if (!drifting && !puffs) {
+        f.skidValid[w] = false;
+        continue;
+      }
       this.tmpA.copy(m.rearWheelContacts[w]);
-      m.root.localToWorld(this.tmpA);
+      this.tmpA.applyMatrix4(m.root.matrixWorld);
       const wx = this.tmpA.x;
       const wy = this.tmpA.y;
       const wz = this.tmpA.z;
@@ -171,12 +179,18 @@ export class GameFx {
           const dx = wx - f.skidX[w];
           const dz = wz - f.skidZ[w];
           if (dx * dx + dz * dz > 0.2) {
-            this.skids.addSegment(f.skidX[w], wy + 0.03, f.skidZ[w], wx, wy + 0.03, wz, this.time);
+            // Follow banks and climbs. Break the strip on teleports.
+            if (dx * dx + dz * dz < 25 && Math.abs(wy - f.skidY[w]) < 2) {
+              this.skids.addSegment(f.skidX[w], f.skidY[w] + 0.035, f.skidZ[w], wx, wy + 0.035, wz,
+                this.time, this.scale > 0.25 ? cur.driftTier : 0);
+            }
+            f.skidY[w] = wy;
             f.skidX[w] = wx;
             f.skidZ[w] = wz;
           }
         } else {
           f.skidValid[w] = true;
+          f.skidY[w] = wy;
           f.skidX[w] = wx;
           f.skidZ[w] = wz;
         }
@@ -184,10 +198,10 @@ export class GameFx {
     }
 
     // --- Tier change: a pop of sparks at both rear wheels --------------------------
-    if (cur.driftDir !== 0 && cur.driftTier > f.lastTier) {
+    if (drifting && cur.driftTier > f.lastTier) {
       for (let w = 0; w < m.rearWheelContacts.length; w++) {
         this.tmpA.copy(m.rearWheelContacts[w]);
-        m.root.localToWorld(this.tmpA);
+        this.tmpA.applyMatrix4(m.root.matrixWorld);
         this.sparkBurst(this.tmpA.x, this.tmpA.y + 0.2, this.tmpA.z, -fx, -fz, cur.driftTier, 10);
       }
     }
@@ -200,14 +214,14 @@ export class GameFx {
       f.flameAcc -= k;
       for (const ex of m.exhausts) {
         ex.getWorldPosition(this.tmpB);
-        for (let i = this.n(k / Math.max(1, m.exhausts.length) + 0.4); i > 0; i--) {
+        for (let i = this.n(k / Math.max(1, m.exhausts.length) + 24 * dt); i > 0; i--) {
           const s = rand(0.18, 0.3);
           // Hot yellow core and orange outer flame blowing backwards.
           this.glow.emit(this.tmpB.x, this.tmpB.y, this.tmpB.z, -fx * rand(4, 8) + rand(-0.6, 0.6), rand(-0.2, 0.8), -fz * rand(4, 8) + rand(-0.6, 0.6), rand(0.16, 0.3), s, 0.04, Math.random() < 0.5 ? 0xffe27a : 0xff7a1a, 0.9, 1);
         }
       }
       // Soft streaks left in the air behind the kart (the "speed trail").
-      for (let i = this.n(1.2); i > 0; i--) {
+      for (let i = this.n(72 * dt); i > 0; i--) {
         this.glow.emit(p.x - fx * 1.2 + rand(-0.5, 0.5), p.y + rand(0.2, 0.9), p.z - fz * 1.2 + rand(-0.5, 0.5), -fx * 2, 0, -fz * 2, rand(0.3, 0.5), 0.22, 0.02, 0xffb347, 0.45, 2);
       }
     }
@@ -223,20 +237,20 @@ export class GameFx {
       for (let i = this.n(k); i > 0; i--) {
         this.glow.emit(tx + rand(-0.35, 0.35), ty + rand(-0.35, 0.35), tz + rand(-0.35, 0.35), -fx * rand(2, 7) + rand(-1.2, 1.2), rand(-0.6, 0.6), -fz * rand(2, 7) + rand(-1.2, 1.2), rand(0.3, 0.6), rand(0.25, 0.55), 0.06, Math.random() < 0.45 ? 0xffe98a : Math.random() < 0.5 ? 0xff9a2e : 0xff5ac8, 0.9, 1.5);
       }
-      for (let i = this.n(1.4); i > 0; i--) {
+      for (let i = this.n(84 * dt); i > 0; i--) {
         this.smoke.emit(tx - fx * 0.6 + rand(-0.4, 0.4), ty + rand(-0.3, 0.3), tz - fz * 0.6 + rand(-0.4, 0.4), -fx * 1.5, rand(0, 0.8), -fz * 1.5, rand(0.5, 0.9), 0.35, 1.4, 0xe0dce8, 0.35, 1.2, -0.3);
       }
-      for (let i = this.n(0.6); i > 0; i--) {
+      for (let i = this.n(36 * dt); i > 0; i--) {
         this.stars.emit(tx + rand(-0.5, 0.5), ty + rand(-0.4, 0.4), tz + rand(-0.5, 0.5), -fx * rand(1, 4) + rand(-2, 2), rand(-1, 2), -fz * rand(1, 4) + rand(-2, 2), rand(0.35, 0.6), 0.45, 0.1, 0xfff0b0, 0.95, 0.5);
       }
     }
 
     // --- Cannon flight: fiery comet trail -------------------------------------------
     if (cur.flight?.phase === 'air') {
-      for (let i = this.n(3); i > 0; i--) {
+      for (let i = this.n(180 * dt); i > 0; i--) {
         this.glow.emit(p.x + rand(-0.2, 0.2), p.y + 0.4 + rand(-0.2, 0.2), p.z + rand(-0.2, 0.2), -fx * 2 + rand(-1, 1), rand(-1, 1), -fz * 2 + rand(-1, 1), rand(0.5, 0.9), rand(0.5, 0.9), 0.1, Math.random() < 0.5 ? 0xff9a2e : 0xfff0b0, 0.75, 1.5);
       }
-      for (let i = this.n(1); i > 0; i--) {
+      for (let i = this.n(60 * dt); i > 0; i--) {
         this.smoke.emit(p.x, p.y + 0.3, p.z, rand(-0.5, 0.5), rand(0, 0.5), rand(-0.5, 0.5), rand(0.8, 1.3), 0.5, 1.8, 0xd8dce4, 0.4, 1);
       }
     }
@@ -254,7 +268,7 @@ export class GameFx {
 
     // --- Nova: rainbow sparkles shed by the kart -------------------------------------
     if (cur.starTime > 0) {
-      for (let i = this.n(0.9); i > 0; i--) {
+      for (let i = this.n(54 * dt); i > 0; i--) {
         const a = Math.random() * 6.28;
         this.stars.emit(p.x + Math.cos(a) * 1.1, p.y + rand(0.2, 1.1), p.z + Math.sin(a) * 1.1, -fx * 1.5 + rand(-0.5, 0.5), rand(0.5, 1.5), -fz * 1.5 + rand(-0.5, 0.5), rand(0.4, 0.7), 0.45, 0.1, RAINBOW[Math.floor(Math.random() * RAINBOW.length)], 0.95, 0.5);
       }

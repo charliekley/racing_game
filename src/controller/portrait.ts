@@ -1,5 +1,6 @@
 /**
- * Flat 2D pictures for the phone picker, drawn with the canvas API (no images, no 3D):
+ * The phone uses pre-rendered studio sheets. These vector drawings are
+ * a synchronous fallback while loading or if a sheet is unavailable.
  *  - `drawPortrait`  : the driver's head, front view (the twelve characters)
  *  - `drawKartPicture`: a side view of one kart body in the driver's paint, with the driver's small head in it
  *
@@ -14,6 +15,58 @@
  */
 import { CHARACTERS, type DriverLook, type KartPalette } from '../shared/characters';
 import { fitDesign } from './pictureMath';
+
+// Vite rewrites these URLs for GitHub Pages. Load only the selected driver's
+// kart sheet. A slow decode must never repaint a newer selection.
+const sheets = import.meta.glob('./art/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
+const loaded = new Map<string, HTMLImageElement>();
+const wanted = new WeakMap<HTMLCanvasElement, string>();
+
+function studioCard(canvas: HTMLCanvasElement, name: string, tile: number, tint: string): void {
+  const key = name + '/' + tile;
+  wanted.set(canvas, key);
+  const faces = name === 'drivers';
+  const width = faces ? 320 : 384, height = faces ? 320 : 240;
+  const columns = faces ? 4 : 2;
+  const url = sheets['./art/' + name + '.webp'];
+  if (!url || typeof Image === 'undefined') return;
+  let sheet = loaded.get(name);
+  if (!sheet) {
+    sheet = new Image();
+    sheet.src = url;
+    loaded.set(name, sheet);
+  }
+  const image = sheet;
+  const paint = () => {
+    if (wanted.get(canvas) !== key || !image.naturalWidth) return;
+    const c = canvas.getContext('2d');
+    if (!c) return;
+    const { width: w, height: h } = canvas;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, w, h);
+    enterDesign(c, w, h, width, height);
+    if (faces) {
+      const halo = c.createLinearGradient(40, 0, 260, 320);
+      halo.addColorStop(0, tint + 'aa');
+      halo.addColorStop(1, '#10173388');
+      c.fillStyle = halo;
+      c.beginPath();
+      c.arc(160, 160, 153, 0, 2 * Math.PI);
+      c.fill();
+      c.strokeStyle = '#ffffff57';
+      c.lineWidth = 4;
+      c.stroke();
+    } else {
+      plain(c, '#090d2066', () => { c.beginPath(); c.ellipse(192, 219, 141, 15, 0, 0, Math.PI * 2); });
+    }
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(image, tile % columns * width, Math.floor(tile / columns) * height, width, height, 0, 0, width, height);
+    c.restore();
+  };
+  if (image.complete) paint();
+  else image.addEventListener('load', paint, { once: true });
+}
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = [number, number];
@@ -475,6 +528,8 @@ export function drawPortrait(canvas: HTMLCanvasElement, look: DriverLook): void 
     HEADS[look.species](c, look.primary, look.secondary);
   });
   blit(canvas, img);
+  const index = CHARACTERS.findIndex(ch => ch.look.species === look.species);
+  if (index >= 0) studioCard(canvas, 'drivers', index, CHARACTERS[index].palette.body);
 }
 
 /**
@@ -494,4 +549,5 @@ export function drawKartPicture(canvas: HTMLCanvasElement, kart: number, charact
     KARTS[k](c, ch.palette, ch.look);
   });
   blit(canvas, img);
+  studioCard(canvas, ch.id, k, ch.palette.body);
 }

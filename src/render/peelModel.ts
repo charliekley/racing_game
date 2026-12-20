@@ -23,9 +23,9 @@ export const PEEL_RADIUS = 1.05;
 
 const STRIPS = [
   // angle (rad) around the middle, length (m), maximum curl (rad), base width (m)
-  { angle: 0.4, length: 1.05, curl: 2.7, width: 0.55 },
-  { angle: 0.4 + (Math.PI * 2) / 3, length: 0.95, curl: 2.4, width: 0.52 },
-  { angle: 0.4 + (Math.PI * 4) / 3, length: 1.05, curl: 2.9, width: 0.55 },
+  { angle: -0.11, length: 1.12, curl: 2.7, width: 0.6 },
+  { angle: -0.11 + (Math.PI * 2) / 3, length: 1.02, curl: 2.78, width: 0.52 },
+  { angle: -0.11 + (Math.PI * 4) / 3, length: 1.12, curl: 2.9, width: 0.6 },
 ];
 
 const smoothstep = (a: number, b: number, x: number) => {
@@ -53,16 +53,16 @@ function paint(source: THREE.BufferGeometry, color: THREE.Color): THREE.BufferGe
 }
 
 const U = 20; // steps along a strip
-const V = 6; // steps across it
+const V = 10; // steps across it
 const OUTER = new THREE.Color('#ffe81a');
 const OUTER_DEEP = new THREE.Color('#ffd400');
-const TIP = new THREE.Color('#e0a812');
+const TIP = new THREE.Color('#8b451c');
 const INNER = new THREE.Color('#fff4a8');
 
 /** Point on a strip's surface: u = 0..1 along, v = 0..1 across, `lift` = distance out of the surface (m). */
 function stripPoint(s: (typeof STRIPS)[number], u: number, v: number, lift: number, out: THREE.Vector3): THREE.Vector3 {
   // Walk the centre line from the start up to u (cheap: at most U steps).
-  const steps = Math.max(1, Math.round(u * U));
+  const steps = Math.round(u * U);
   let r = 0.22;
   let y = 0.06;
   let theta = 0;
@@ -76,7 +76,7 @@ function stripPoint(s: (typeof STRIPS)[number], u: number, v: number, lift: numb
   // Surface normal in the (r, y) plane is perpendicular to the direction of travel.
   const nr = -Math.sin(theta);
   const ny = Math.cos(theta);
-  const w = s.width * (1 - 0.78 * Math.pow(u, 1.4));
+  const w = s.width * (1 - 0.81 * Math.pow(u, 2.45));
   const across = (v - 0.5) * w;
   const dome = 0.055 * (1 - Math.pow(2 * v - 1, 2)) * (1 - 0.5 * u);
   const o = dome + lift;
@@ -100,8 +100,9 @@ function stripSkin(s: (typeof STRIPS)[number], lift: number, inner: boolean): TH
     for (let j = 0; j <= V; j++) {
       stripPoint(s, u, j / V, lift, p);
       pos.push(p.x, p.y, p.z);
-      if (inner) c.copy(INNER);
-      else c.copy(OUTER).lerp(OUTER_DEEP, u).lerp(TIP, smoothstep(0.78, 1, u) * 0.55);
+      const margin = Math.abs(2*j/V-1);
+      c.copy(inner ? OUTER : INNER).lerp(OUTER_DEEP,margin**4)
+        .lerp(TIP,smoothstep(.92,1,u));
       col.push(c.r, c.g, c.b);
     }
   }
@@ -129,7 +130,13 @@ export function buildPeelGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (const s of STRIPS) {
     parts.push(stripSkin(s, 0, false));
-    parts.push(stripSkin(s, -0.035, true));
+    parts.push(stripSkin(s, -0.05, true));
+    // Rolled gold hems seal the two skins, including the cut end.
+    for(const side of [0,1,2]){
+      const points = Array.from({length: U+1},(_,i)=>
+        stripPoint(s,side===2 ? 1 : i/U,side===2 ? i/U : side,-.025,new THREE.Vector3()));
+      parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),U,.026,5),side===2?TIP:OUTER_DEEP));
+    }
   }
 
   // Middle cap: a low dome that hides where the strips start.
@@ -138,16 +145,25 @@ export function buildPeelGeometry(): THREE.BufferGeometry {
   cap.translate(0, 0.02, 0);
   parts.push(paint(cap, OUTER_DEEP));
 
-  // Stem: a short dark, tapered stalk leaning a little, with a darker cut end.
-  const stem = new THREE.CylinderGeometry(0.055, 0.095, 0.3, 10, 1);
-  stem.translate(0, 0.15, 0);
-  stem.rotateZ(0.28);
-  stem.translate(0.02, 0.1, 0.0);
-  parts.push(paint(stem, new THREE.Color('#a8841a')));
-  const stemEnd = new THREE.CircleGeometry(0.055, 10).rotateX(-Math.PI / 2).rotateZ(0.28);
-  stemEnd.translate(0.02 - Math.sin(0.28) * 0.3, 0.1 + Math.cos(0.28) * 0.3 + 0.002, 0); // top centre of the tilted stem
-  parts.push(paint(stemEnd, new THREE.Color('#7a5a10')));
-
+  // A bent, tapered stalk remains visible over the curled edges at road level.
+  const spine=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0,.08,0),new THREE.Vector3(.025,.28,.02),
+    new THREE.Vector3(-.015,.435,.02),new THREE.Vector3(-.18,.59,0),
+  ]);
+  const stem=new THREE.TubeGeometry(spine,14,1,12);
+  const pos=stem.attributes.position;
+  const v=new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){
+    const u=Math.floor(i/13)/14;
+    const center=spine.getPointAt(u);
+    v.fromBufferAttribute(pos,i).sub(center).multiplyScalar(.085+.145*(1-u)**3).add(center);
+    pos.setXYZ(i,v.x,v.y,v.z);
+  }
+  stem.computeVertexNormals();
+  parts.push(paint(stem,OUTER_DEEP));
+  const tip=new THREE.CylinderGeometry(.086,.095,.092,12);
+  tip.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),spine.getTangentAt(1)));
+  parts.push(paint(tip.translate(-.18,.59,0),new THREE.Color('#62301d')));
   // Speckles: tiny flattened dark blobs on the flat start of each strip, and a few on the cap.
   const rnd = lcg(11);
   const p = new THREE.Vector3();

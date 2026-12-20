@@ -1,3 +1,4 @@
+import { rainbowRoute } from '../track/tracks/rainbowRoute';
 import { describe, expect, it } from 'vitest';
 import { Buttons, type ControlInput } from '../shared/protocol';
 import { cannonTest } from '../track/tracks/_cannonTest';
@@ -262,4 +263,20 @@ describe('bots and cannons', () => {
     for (let i = 0; i < 60 * 3; i++) world.tick(() => autopilot(world.karts.get(0)!, track, style));
     expect(world.karts.get(0)!.flight).toBeNull();
   });
+});
+
+it('recovers a missed Rainbow Route jump upstream of the mandatory star tunnel', () => {
+  const ribbon = new Track(rainbowRoute);
+  const world = racing([0], ribbon);
+  const c = ribbon.cannons[0];
+  const kart = world.karts.get(0)!;
+  const racer = world.race!.racers.get(0)!;
+  racer.next = ribbon.checkpoints.findIndex(s => s > c.landing.s);
+  expect(ribbon.inGap(ribbon.checkpoints[racer.next-1])).toBe(true);
+  const landing = ribbon.pointAt(c.landing.s);
+  Object.assign(kart.pos, { x: landing.x, y: -300, z: landing.z });
+  Object.assign(kart, { grounded: false, trackIndex: landing.index, cannonCooldown: 2 });
+  const events = run(world, 9, e => e.kind === 'cannonLand');
+  expect(events.filter(e => e.kind === 'respawn')).toHaveLength(1);
+  expect(events.filter(e => e.kind === 'cannonLand')).toHaveLength(1);
 });

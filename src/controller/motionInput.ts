@@ -12,10 +12,12 @@
  */
 import { screenOrientationDeg } from './device';
 import { SteeringProcessor, type SteeringSettings } from './steering';
+import { WheelGravity } from './wheelGravity';
 import { TrickDetector } from './trick';
 
 export class MotionInput {
   readonly steering: SteeringProcessor;
+  private gravity = new WheelGravity();
   private trick = new TrickDetector();
   private lastEventAt = 0;
   private started = false;
@@ -56,6 +58,7 @@ export class MotionInput {
 
   calibrate(): void {
     this.steering.calibrate();
+    this.steer = this.angleDeg = 0;
   }
 
   /** If no sensor, ramp keyboard steering. Call from the send loop. */
@@ -83,16 +86,19 @@ export class MotionInput {
     this.hasSensor = true;
 
     this.orientationDeg = screenOrientationDeg();
-    const sample = this.steering.update(g.x, g.y, this.orientationDeg, dt);
+    const a = e.acceleration;
+    const linear: [number, number, number] | null =
+      a && a.x !== null && a.y !== null && a.z !== null ? [a.x, a.y, a.z] : null;
+    const raw: [number, number, number] = [g.x, g.y, g.z];
+    if (!raw.every(Number.isFinite)) return;
+    const pose = this.gravity.read(raw, linear, dt);
+    const sample = this.steering.update(pose[0], pose[1], this.orientationDeg, dt);
     this.steer = sample.steer;
     this.angleDeg = sample.angleDeg;
     this.validPose = sample.valid;
     if (this.steering.signChanged) this.onSignLearned(this.steering.inverted);
 
-    const a = e.acceleration;
-    const linear: [number, number, number] | null =
-      a && a.x !== null && a.y !== null && a.z !== null ? [a.x, a.y, a.z] : null;
-    if (this.trick.update(linear, [g.x, g.y, g.z], now, dt)) this.onTrick();
+    if (this.trick.update(linear, raw, now, dt)) this.onTrick();
 
     this.eventCount++;
     if (now - this.rateWindowStart >= 1000) {

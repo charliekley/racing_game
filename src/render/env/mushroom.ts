@@ -68,6 +68,7 @@ export function trailTexture(): THREE.CanvasTexture {
       _c.lerp(light, 0.1 * Math.exp(-Math.pow((u - 0.5) / 0.08, 2)));
       // The verge is darker and grittier.
       _c.multiplyScalar(1 - 0.22 * smoothstep(0.86, 1, Math.abs(u - 0.5) * 2));
+      _c.convertLinearToSRGB(); // The canvas expects display-space colour.
       const k = (y * w + x) * 4;
       img.data[k] = Math.round(_c.r * 255);
       img.data[k + 1] = Math.round(_c.g * 255);

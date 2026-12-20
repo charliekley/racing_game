@@ -78,6 +78,7 @@ export interface GustDef extends HazardBase {
 
 /** Switchback Summit: a snowball rolling down the slope and across the road. */
 export interface RollerDef extends HazardBase {
+  skin?: 'carnival';
   kind: 'roller';
   at: number;
   /** Which side it starts from: -1 = left of the road, 1 = right. Default 1. */

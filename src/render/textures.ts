@@ -335,6 +335,19 @@ export function kerbMaps(): SurfaceMaps {
       ctx.fillStyle = '#ff5050';
       ctx.fillRect(0, 0, n, n / 2);
       ctx.globalCompositeOperation = 'source-over';
+      for (const y of [0, n / 2]) {
+        ctx.fillStyle = '#24162d99';
+        ctx.fillRect(0, y, n, 3);
+        ctx.fillStyle = '#fffbee77';
+        ctx.fillRect(0, y + 3, n, 2);
+      }
+      const bevel = ctx.createLinearGradient(0, 0, n, 0);
+      bevel.addColorStop(0, '#1a152674');
+      bevel.addColorStop(0.28, '#ffffff19');
+      bevel.addColorStop(0.72, '#ffffff19');
+      bevel.addColorStop(1, '#1a152674');
+      ctx.fillStyle = bevel;
+      ctx.fillRect(0, 0, n, n);
     },
     seed: 101,
   });
@@ -382,29 +395,37 @@ export function grassTexture(base = '#5fae4a', seed = 1): THREE.CanvasTexture {
  * and V along it. Fine asphalt grain, tyre-polished darker lanes, a few hairline
  * cracks, white edge lines and a dashed center line (slightly worn).
  */
-export function roadTexture(): THREE.CanvasTexture {
+export function roadTexture(course = ''): THREE.CanvasTexture {
+  const furnace = course === 'Ember Peaks', port = course === 'Dockside Loop';
+  const garden = course === 'Cloud Garden', snow = course === 'Switchback Summit';
+  const tint = furnace ? [13,1,4] : port ? [-4,12,17] : garden ? [32,52,48] : snow ? [2,17,33] : [0,7,19];
+  const stripe = furnace ? '#ffb24e' : port ? '#ffd34c' : garden ? '#fff6cc' : snow ? '#64deff' : '#f3f3f1';
   return canvasTexture(
     512,
     (ctx, n) => {
       ctx.fillStyle = '#464a53';
       ctx.fillRect(0, 0, n, n);
       const rnd = seededRandom(2);
-      // Broad tonal variation.
-      for (let i = 0; i < 40; i++) {
-        const x = rnd() * n;
-        const y = rnd() * n;
-        const r = 40 + rnd() * 70;
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        const v = rnd() < 0.5 ? '0,0,0' : '255,255,255';
-        g.addColorStop(0, `rgba(${v},0.05)`);
-        g.addColorStop(1, `rgba(${v},0)`);
-        ctx.fillStyle = g;
-        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      // Seamless asphalt patches plus fine longitudinal tyre wear.
+      const field = fbmField(n, [[4, 0.42], [15, 0.34], [70, 0.24]], 118, 1.7, 0.68);
+      const layer = ctx.createImageData(n, n);
+      for (let i = 0; i < field.length; i++) {
+        const u = (i % n) / n;
+        const v = 62 + 32 * (field[i] - 0.5) + 15 * rnd() - 15 * (2 * u - 1) ** 10;
+        layer.data[i * 4] = v + tint[0];
+        layer.data[i * 4 + 1] = v + tint[1];
+        layer.data[i * 4 + 2] = v + tint[2];
+        layer.data[i * 4 + 3] = 255;
       }
-      // Polished wheel tracks (slightly darker/smoother).
-      ctx.fillStyle = 'rgba(0,0,0,0.10)';
-      ctx.fillRect(n * 0.22, 0, n * 0.12, n);
-      ctx.fillRect(n * 0.66, 0, n * 0.12, n);
+      ctx.putImageData(layer, 0, 0);
+      for (const u of [0.245, 0.335, 0.665, 0.755]) {
+        const wear = ctx.createLinearGradient((u - 0.055) * n, 0, (u + 0.055) * n, 0);
+        wear.addColorStop(0, '#11172a00');
+        wear.addColorStop(0.5, '#11172a30');
+        wear.addColorStop(1, '#11172a00');
+        ctx.fillStyle = wear;
+        ctx.fillRect((u - 0.055) * n, 0, n * 0.11, n);
+      }
       // Fine aggregate grain.
       for (let i = 0; i < 16000; i++) {
         const v = 55 + Math.floor(rnd() * 60);
@@ -428,11 +449,66 @@ export function roadTexture(): THREE.CanvasTexture {
         }
         ctx.stroke();
       }
+      // Course-specific surfacing. Stay away from the driving line with
+      // high-contrast details and keep all repeats continuous at tile seams.
+      if (port) {
+        for (const y of [124,380]) {
+          ctx.fillStyle='#17283a85'; ctx.fillRect(0,y,n,4);
+          ctx.fillStyle='#d0f4ff4d'; ctx.fillRect(0,y+4,n,2);
+          for(let x=60;x<n;x+=49){
+            ctx.fillStyle='#17293c';ctx.fillRect(x,y-9,5,5);
+            ctx.fillStyle='#c4d0e0';ctx.fillRect(x,y-9,5,2);
+          }
+        }
+      }
+      for(const side of [0,1]){
+        ctx.save();ctx.translate(n*side,0);ctx.scale(side?-1:1,1);
+        if (garden) {
+          ctx.fillStyle='#fff1a955';ctx.fillRect(33,0,3,n);
+          for(let y=32;y<n;y+=64){
+            for(const sign of [-1,1]){
+              ctx.fillStyle='#d1fff0a0'; ctx.beginPath();
+              ctx.ellipse(48,y+sign*8,10,4,sign*.73,0,Math.PI*2);ctx.fill();
+            }
+          }
+        } else if(furnace || port) {
+          for(let y=-16;y<n;y+=32) {
+            ctx.fillStyle=furnace?'#ff742d99':'#ffdd7980';
+            ctx.beginPath();ctx.moveTo(30,y);ctx.lineTo(48,y+12);ctx.lineTo(48,y+23);ctx.lineTo(30,y+11);ctx.fill();
+          }
+        } else if(snow){
+          ctx.fillStyle='#82e3ff85';ctx.fillRect(34,0,5,n);
+          for(let j=0;j<75;j++){
+            ctx.fillStyle='#daedff55';
+            ctx.fillRect(41+rnd()**3*56,rnd()*n,1+rnd()*2,4+rnd()*26);
+          }
+        }
+        ctx.restore();
+      }
       // Paint: edge lines and centre dash, with a bit of wear (speckled away).
-      ctx.fillStyle = '#f3f3f1';
+      // Inset reflective edge studs and a dark keyline under each white stripe.
+      for (const u of [0.0425, 0.9575]) {
+        ctx.fillStyle = '#182034';
+        ctx.fillRect(n * (u - 0.017), 0, n * 0.034, n);
+        const x = n * (u < 0.5 ? 0.074 : 0.926);
+        for (const y of [n * 0.25, n * 0.75]) {
+          ctx.fillRect(x - 4, y - 7, 8, 14);
+          ctx.fillStyle = '#ffb435';
+          ctx.fillRect(x - 3, y - 5, 6, 9);
+          ctx.fillStyle = '#fff6bf';
+          ctx.fillRect(x - 3, y - 5, 6, 3);
+          ctx.fillStyle = '#182034';
+        }
+      }
+      ctx.fillStyle = stripe;
       ctx.fillRect(n * 0.03, 0, n * 0.025, n);
       ctx.fillRect(n * 0.945, 0, n * 0.025, n);
-      ctx.fillRect(n * 0.49, 0, n * 0.02, n * 0.5);
+      ctx.fillStyle = '#fff8e7';
+      if(garden){
+        ctx.beginPath();ctx.moveTo(256,72);ctx.lineTo(268,115);ctx.lineTo(256,158);ctx.lineTo(244,115);ctx.fill();
+      } else if(port) {
+        for(const x of [246,261]) ctx.fillRect(x,0,5,234);
+      } else ctx.fillRect(n * 0.49, 0, n * 0.02, n * 0.5);
       for (let i = 0; i < 1200; i++) {
         const v = 60 + Math.floor(rnd() * 50);
         ctx.fillStyle = `rgba(${v},${v},${v + 6},0.55)`;
@@ -440,7 +516,7 @@ export function roadTexture(): THREE.CanvasTexture {
         ctx.fillRect(px, rnd() * n, 1.5, 1.5);
       }
     },
-    'road',
+    'road:' + course,
   );
 }
 
@@ -467,16 +543,17 @@ export function curbTexture(): THREE.CanvasTexture {
 }
 
 export function checkerTexture(): THREE.CanvasTexture {
-  const tex = canvasTexture(64, (ctx, n) => {
+  return canvasTexture(256, (ctx, n) => {
     const c = n / 8;
-    for (let y = 0; y < 8; y++)
+    for (let y = 0; y < 4; y++) {
       for (let x = 0; x < 8; x++) {
-        ctx.fillStyle = (x + y) % 2 ? '#111' : '#fafafa';
-        ctx.fillRect(x * c, y * c, c, c);
+        ctx.fillStyle = (x + y) % 2 ? '#141a2b' : '#fafafa';
+        ctx.fillRect(x * c, y * 2 * c, c, 2 * c);
       }
-  });
-  tex.magFilter = THREE.NearestFilter;
-  return tex;
+    }
+    ctx.fillStyle = '#ffae24';
+    for (const y of [0, n - 7]) ctx.fillRect(0, y, n, 7);
+  }, 'finish');
 }
 
 /** Yellow/black chevrons for jump ramps (V along the ramp). */
@@ -513,26 +590,35 @@ export function wallTexture(): THREE.CanvasTexture {
 
 /** Glowing arrows for boost pads; scroll texture.offset.y to animate. */
 export function boostTexture(): THREE.CanvasTexture {
-  return canvasTexture(128, (ctx, n) => {
+  return canvasTexture(256, (ctx, n) => {
     const g = ctx.createLinearGradient(0, 0, n, 0);
-    g.addColorStop(0, '#ff6a00');
-    g.addColorStop(0.5, '#ffd000');
-    g.addColorStop(1, '#ff6a00');
+    g.addColorStop(0, '#4b1022');
+    g.addColorStop(0.14, '#ed3915');
+    g.addColorStop(0.5, '#ff910a');
+    g.addColorStop(0.86, '#ed3915');
+    g.addColorStop(1, '#4b1022');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, n, n);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    for (let k = 0; k < 2; k++) {
-      const y = k * (n / 2) + n * 0.1;
-      ctx.beginPath();
-      ctx.moveTo(n * 0.15, y + n * 0.3);
-      ctx.lineTo(n / 2, y);
-      ctx.lineTo(n * 0.85, y + n * 0.3);
-      ctx.lineTo(n * 0.85, y + n * 0.42);
-      ctx.lineTo(n / 2, y + n * 0.12);
-      ctx.lineTo(n * 0.15, y + n * 0.42);
-      ctx.fill();
+    for (const x of [3, n - 21]) {
+      ctx.fillStyle = '#241329';
+      ctx.fillRect(x, 0, 18, n);
+      ctx.fillStyle = '#ffbb39';
+      for (let y = 0; y < n; y += 32) ctx.fillRect(x + 5, y + 3, 8, 24);
     }
-  });
+    // Layered arrowheads. Keep the tips and tails inside the scroll tile.
+    ctx.lineJoin = 'round';
+    for (const y of [24, 152]) {
+      for (const [width, offset, color] of [[46, 7, '#ac2612'], [38, 0, '#ffcc32'], [22, 0, '#fffbe6']] as const) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(35, y + 67 + offset);
+        ctx.lineTo(128, y + offset);
+        ctx.lineTo(221, y + 67 + offset);
+        ctx.stroke();
+      }
+    }
+  }, 'boost');
 }
 
 /** Blue water with light ripple streaks (scroll offset to animate). */

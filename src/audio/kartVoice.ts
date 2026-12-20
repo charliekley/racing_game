@@ -19,7 +19,8 @@
  *   - All changes use `setTargetAtTime` (an exponential glide to the new
  *     value), so there are no sudden jumps ("zipper noise") between updates.
  */
-import { engineParams, squealParams, type KartAudioState } from './mapping';
+import { Drivetrain } from './drivetrain';
+import { engineParams, type KartAudioState } from './mapping';
 
 /** Glide time constant (s) for pitch/filter changes; a bit longer than the 33 ms update period so steps blend together. */
 const GLIDE = 0.05;
@@ -44,19 +45,20 @@ export interface EngineVoice {
 }
 
 /**
- * Full voice (for human karts): two detuned sawtooths + a sub square + a
+ * Full voice (for human karts): a saw and a detuned triangle + a sub square + a
  * little filtered noise through a low-pass filter that opens as the revs rise,
  * a tremolo (the "putt-putt" of a small motor) and a tyre squeal.
  * (About 19 nodes; there are at most 4 of these, one per player.)
  */
 export class KartVoice implements EngineVoice {
   readonly nodeCount = 19;
+  private motor = new Drivetrain();
   private oscs: OscillatorNode[] = [];
   private noiseSources: AudioBufferSourceNode[] = [];
   private lfo: OscillatorNode;
   private pan: StereoPannerNode;
   private level: GainNode;
-  private p: Record<'a' | 'b' | 'sub' | 'lfo' | 'cut' | 'noise' | 'level' | 'sqF' | 'sqG' | 'pan', Smooth>;
+  private p: Record<'a' | 'b' | 'sub' | 'lfo' | 'cut' | 'noise' | 'level' | 'sqF' | 'sqQ' | 'sqG' | 'pan', Smooth>;
 
   constructor(private ctx: AudioContext, dest: AudioNode, noise: AudioBuffer) {
     this.pan = ctx.createStereoPanner();
@@ -90,7 +92,7 @@ export class KartVoice implements EngineVoice {
       return o;
     };
     const sawA = mix('sawtooth', 0.35, -9);
-    const sawB = mix('sawtooth', 0.3, 11);
+    const sawB = mix('triangle', 0.34, 7);
     const sub = mix('square', 0.22);
 
     // Air/exhaust hiss.
@@ -106,7 +108,7 @@ export class KartVoice implements EngineVoice {
     ns.connect(nf).connect(noiseGain).connect(filter);
     this.noiseSources.push(ns);
 
-    // Tyre squeal: narrow band of noise, silent until drifting.
+    // Road contact: the same filter narrows to a whistle when sliding.
     const ss = ctx.createBufferSource();
     ss.buffer = noise;
     ss.loop = true;
@@ -127,6 +129,7 @@ export class KartVoice implements EngineVoice {
       cut: new Smooth(filter.frequency, GLIDE),
       noise: new Smooth(noiseGain.gain, GLIDE),
       level: new Smooth(level.gain, 0.08),
+      sqQ: new Smooth(squealFilter.Q, 0.06),
       sqF: new Smooth(squealFilter.frequency, 0.04),
       sqG: new Smooth(squealGain.gain, 0.05),
       pan: new Smooth(this.pan.pan, 0.15, 0.01, 0.02),
@@ -141,17 +144,17 @@ export class KartVoice implements EngineVoice {
   /** `scale` is the loudness factor (humans 1). */
   update(s: KartAudioState, scale: number): void {
     const t = this.ctx.currentTime;
-    const e = engineParams(s);
-    const sq = squealParams(s.silent || !s.grounded ? 0 : s.drift, s.speed);
-    this.p.a.set(e.freq, t);
-    this.p.b.set(e.freq, t);
-    this.p.sub.set(e.freq / 2, t);
-    this.p.lfo.set(e.freq / 3, t);
-    this.p.cut.set(e.cutoff, t);
-    this.p.noise.set(e.noise * 0.5, t);
-    this.p.level.set(e.gain * scale, t);
-    this.p.sqF.set(sq.freq, t);
-    this.p.sqG.set(sq.gain * scale, t);
+    const motor = this.motor.sample(s, t);
+    this.p.a.set(motor.pitch, t);
+    this.p.b.set(motor.pitch, t);
+    this.p.sub.set(motor.pitch / 2, t);
+    this.p.lfo.set(motor.pitch / 3, t);
+    this.p.cut.set(motor.cutoff, t);
+    this.p.noise.set(motor.hiss, t);
+    this.p.level.set(motor.level * scale, t);
+    this.p.sqF.set(motor.tyreHz, t);
+    this.p.sqQ.set(motor.tyreQ, t);
+    this.p.sqG.set(motor.tyreLevel * scale, t);
     this.p.pan.set(s.pan, t);
   }
 

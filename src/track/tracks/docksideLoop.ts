@@ -82,48 +82,48 @@ const points: [number, number, number][] = [
   [-114.8, -98.5, 0.1], //  6
   [-94.4, -96.6, 0.1], //  7: quay gap (flooded) after the boost pad; end of the gentle S
   [-77.1, -96.6, 0.1], //  8
-  [-61.4, -99.1, 0.1], //  9
-  [-47.3, -106.5, 0.1], // 10
-  [-36.2, -117.9, 0.1], // 11: quay: tight right-hander
-  [-20.2, -132.5, 0.2], // 12
-  [0.4, -139, 0.2], // 13
-  [21.9, -136.2, 0.2], // 14
-  [40.1, -124.6, 0.2], // 15: quay: wide left, now heading north-east
+  [-61.4, -99.1, 0.69], //  9
+  [-47.3, -106.5, 2.1], // 10
+  [-36.2, -117.9, 3.51], // 11: quay: tight right-hander
+  [-20.2, -132.5, 4.2], // 12
+  [0.4, -139, 3.61], // 13
+  [21.9, -136.2, 2.2], // 14
+  [40.1, -124.6, 0.79], // 15: quay: wide left, now heading north-east
   [50.7, -114, 0.2], // 16
-  [61.5, -96.8, 0.2], // 17
-  [63.6, -76.7, 0.3], // 18
-  [56.7, -57.7, 0.3], // 19
-  [50.9, -44.4, 0.3], // 20
+  [63.3, -96.8, 0.2], // 17
+  [65.2, -76.7, 0.3], // 18
+  [59.1, -57.7, 0.3], // 19
+  [53.1, -44.4, 0.3], // 20
   [49.5, -30, 0.3], // 21: S-bend ('quay chicane') on the way to the ground crossing
   [51.1, -8.5, 0.3], // 22
   [52.6, 13, 0.3], // 23: GROUND CROSSING at the middle (you pass UNDER the viaduct, point 64)
   [54, 32.9, 0.4], // 24
-  [58.4, 50.2, 0.6], // 25
-  [68.3, 65.1, 1.0], // 26
-  [77, 77.1, 1.5], // 27
-  [82.1, 91.1, 2.1], // 28
-  [83.4, 105.9, 2.8], // 29: the road climbs: S-bend done
-  [86, 123.8, 3.6], // 30
-  [95.4, 139.3, 4.4], // 31
-  [110, 150, 5.3], // 32
-  [127.6, 154.2, 6.2], // 33: NE sweeper; the viaduct (bridge) begins at about point 36
+  [58.4, 50.2, 1.17], // 25
+  [68.3, 65.1, 3.07], // 26
+  [77, 77.1, 5.43], // 27
+  [82.1, 91.1, 7.53], // 28
+  [83.4, 105.9, 8.8], // 29: the road climbs: S-bend done
+  [86, 123.8, 9.03], // 30
+  [95.4, 139.3, 8.33], // 31
+  [110, 150, 7.37], // 32
+  [127.6, 154.2, 6.77], // 33: NE sweeper; the viaduct (bridge) begins at about point 36
   [145.2, 157.5, 7.1], // 34
   [161, 166.1, 8.0], // 35
   [175.8, 174.4, 8.9], // 36
   [192.4, 178, 9.7], // 37
   [209.3, 176.7, 10.5], // 38
   [225.1, 170.5, 11.2], // 39: NE chicane
-  [240.3, 158, 11.8], // 40
-  [250.4, 141.1, 12.3], // 41
-  [254.3, 121.9, 12.7], // 42
-  [254.7, 107.2, 12.9], // 43
-  [255.2, 92.6, 13.0], // 44
-  [259.9, 71.3, 13.0], // 45
-  [272.2, 53.2, 13.0], // 46
-  [283.8, 36.7, 13.0], // 47
-  [289.1, 17.3, 13.0], // 48: east chicane (east end of the viaduct)
-  [287.6, -0.3, 13.0], // 49
-  [280, -16.2, 13.0], // 50
+  [240.3, 158, 12.27], // 40
+  [250.4, 141.1, 14.05], // 41
+  [254.3, 121.9, 16.2], // 42
+  [254.7, 107.2, 18.15], // 43
+  [255.2, 92.6, 19.53], // 44
+  [259.9, 71.3, 20.0], // 45
+  [272.2, 53.2, 19.53], // 46
+  [283.8, 36.7, 18.25], // 47
+  [289.1, 17.3, 16.5], // 48: east chicane (east end of the viaduct)
+  [287.6, -0.3, 14.75], // 49
+  [280, -16.2, 13.47], // 50
   [267.4, -28.5, 13.0], // 51
   [251.3, -35.7, 13.0], // 52: SE hairpin
   [233, -39.2, 13.0], // 53
@@ -175,25 +175,36 @@ const points: [number, number, number][] = [
 
 export const docksideLoop: TrackDef = {
   name: 'Dockside Loop',
-  blurb: 'Harbour figure-8: pass under, then over, the overpass; quay jumps and a dirt shortcut behind the warehouses.',
+  blurb: 'Slalom under swinging cargo, jump the quay and time the drawbridge on the high road.',
   points,
   width: 15,
   offroadWidth: 9,
   bankPerCurvature: 5,
-  maxBankDeg: 8,
+  maxBankDeg: 10,
+  itemRowSpacing: 165,
   walls: [
     { from: 5.9, to: 7.6, side: 'both' }, // fence the flooded quay gap so nobody drives around it
     { from: 36, to: 74, side: 'both' }, // viaduct parapets (they stand at the deck edge)
   ],
   ramps: [
+    { at: 46.4, length: 15, height: 1.2, shape: 'hump' },
     // Quay: a chain of four small humps (the old planks), then a kicker over a flooded gap.
-    { at: 0.9, length: 14, height: 1.2, shape: 'hump' },
-    { at: 1.85, length: 14, height: 1.2, shape: 'hump' },
-    { at: 2.8, length: 14, height: 1.2, shape: 'hump' },
-    { at: 3.75, length: 14, height: 1.2, shape: 'hump' },
+    { at: 0.9, length: 14, height: 0.85, shape: 'hump' },
+    { at: 1.85, length: 14, height: 0.85, shape: 'hump' },
+    { at: 2.8, length: 14, height: 0.85, shape: 'hump' },
+    { at: 3.75, length: 14, height: 0.85, shape: 'hump' },
     { at: 5.9, length: 10, height: 2.2, gap: 11, gapKind: 'water', shape: 'kicker' },
   ],
+  floatingItemRows: [{ at: 7.04, lift: 3.2 }],
   boostPads: [
+    { at: 14, offset: -0.47, length: 8, width: 4.1 },
+    { at: 39, offset: -0.45, length: 8, width: 4.1 },
+    { at: 51.6, offset: 0.4, length: 8, width: 4.1 },
+    { at: 71, offset: 0.42, length: 8, width: 4.1 },
+    // Optional outside lines. An early drift release sets up the exit pad.
+    { at: 20.7, offset: -0.54, length: 8, width: 3.6 },
+    { at: 34.2, offset: 0.52, length: 8, width: 3.6 },
+    { at: 66.4, offset: -0.57, length: 8, width: 3.6 },
     { at: 5.0, offset: 0, length: 8, width: 5 }, // just before the quay gap
     { at: 56.3, offset: 0, length: 8, width: 5 }, // just before the water crossing
     { at: 90, offset: 0.45, length: 7, width: 4 }, // west end hairpin apex

@@ -364,7 +364,15 @@ export class Track implements Ground {
    */
   private placeItemBoxes(): void {
     const rows = Math.max(3, Math.round(this.length / (this.def.itemRowSpacing ?? ITEMS.rowSpacing)));
+    // Cap crossings have a takeoff and a landing row on short islands.
+    const separation = this.def.caps?.length ? 32 : 52;
     const clear = (s: number): boolean => {
+      // Moving a row past a gap can put it right on top of the next one.
+      // Leave at least a second at top speed between pickups.
+      for (let i = 0; i < this.itemBoxes.length; i += 4) {
+        if (Math.abs(this.deltaS(this.itemBoxes[i].s, s)) < separation) return false;
+      }
+      for (const row of this.def.floatingItemRows ?? []) if (Math.abs(this.deltaS(this.sAt(row.at), s)) < separation) return false;
       if (this.deltaS(0, s) > -45 && this.deltaS(0, s) < 40) return false; // start/finish area
       for (const r of this.ramps) if (this.deltaS(r.s0 - 25, s) >= 0 && this.deltaS(s, r.s1 + 20) >= 0) return false;
       for (const g of this.gaps) if (this.deltaS(g.s0 - 25, s) >= 0 && this.deltaS(s, g.s1 + 25) >= 0) return false;

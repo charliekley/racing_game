@@ -1,3 +1,4 @@
+import { midnightMidway } from './tracks/midnightMidway';
 /** All available tracks. Add new ones here. The lobby's track picker (T) cycles through them in this order. */
 import { emberPeaks } from './tracks/emberPeaks';
 import { docksideLoop } from './tracks/docksideLoop';
@@ -9,8 +10,8 @@ import { rainbowRoute } from './tracks/rainbowRoute';
 import { palmPlaza } from './tracks/palmPlaza';
 import type { TrackDef } from './types';
 
-// The Grand Prix runs them in this order too, so Autumn Speedway is the 5th race, Mushroom Valley the 6th, Rainbow Route the 7th and Palm Plaza the 8th and last.
-export const TRACKS: TrackDef[] = [emberPeaks, docksideLoop, cloudGarden, switchbackSummit, autumnSpeedway, mushroomValley, rainbowRoute, palmPlaza];
+// The Grand Prix runs them in this order too, so Autumn Speedway is the 5th race, Mushroom Valley the 6th, Rainbow Route the 7th and Palm Plaza the 8th and Midnight Midway the finale.
+export const TRACKS: TrackDef[] = [emberPeaks, docksideLoop, cloudGarden, switchbackSummit, autumnSpeedway, mushroomValley, rainbowRoute, palmPlaza, midnightMidway];
 export type { TrackDef };
 
 // Dev-only test tracks (never in the lobby picker). Open one with

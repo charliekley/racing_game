@@ -43,6 +43,7 @@ const VIEWS: Record<string, Partial<ShotView>> = {
   // The ribbon from far above and beside the start run, with the planet below and the fork ahead.
   // The atrium from above and beside the escalators: both lanes, the guide robot, the glass roof and the shop walls.
   'Palm Plaza': { at: 0.285, ahead: 30, back: 34, side: 4, up: 13, fov: 62 },
+  'Midnight Midway': { at: 0.015, ahead: 32, back: 38, side: 5, up: 10, fov: 65 },
   'Rainbow Route': { at: 0.12, ahead: 0, back: 60, side: -190, up: 110, fov: 48 },
 };
 

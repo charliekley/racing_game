@@ -1,3 +1,5 @@
+import { Venue } from './env/venues';
+import { Midway } from './env/midway';
 /**
  * Builds the visible track from the same samples the physics uses: banked road with lane
  * markings, raised rounded kerbs, off-road shoulders, jersey barriers with rails, ramps, glowing
@@ -17,6 +19,7 @@ import { FLOOR_Y, TerrainView } from './terrainView';
 import { buildBranchViews } from './branchView';
 import { fluidMaterial } from './env/fluids';
 import { merge, paint, scratch, tubeGeo } from './env/geo';
+import { RaceBoard } from './env/raceBoard';
 import { FogCuller } from './env/fogCull';
 import { mergeStaticMeshes } from './env/mergeStatic';
 import { LeafBurstView, leafPileSites, type BurstKart } from './env/leafBurst';
@@ -27,6 +30,7 @@ import { MallView, isMall, mallGlassMaterial, mallRoadTexture } from './env/mall
 import { planScenery } from '../track/sceneryPlan';
 
 interface Edge {
+  shade?: number;
   d: number;
   h: number;
 }
@@ -38,6 +42,7 @@ interface Edge {
 export function ribbon(samples: TrackSample[], closed: boolean, edges: (p: TrackSample) => Edge[], vRepeat: number): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
+  const shade: number[] = [];
   const idx: number[] = [];
   const count = closed ? samples.length + 1 : samples.length;
   let dist = 0;
@@ -53,6 +58,8 @@ export function ribbon(samples: TrackSample[], closed: boolean, edges: (p: Track
     for (let j = 0; j < m; j++) {
       pos.push(p.x + p.rx * es[j].d, p.y + es[j].h, p.z + p.rz * es[j].d);
       uv.push(j / (m - 1), dist / vRepeat);
+      const value = es[j].shade;
+      if (value !== undefined) shade.push(value, value, value);
     }
     if (i < count - 1) {
       for (let j = 0; j < m - 1; j++) {
@@ -64,6 +71,7 @@ export function ribbon(samples: TrackSample[], closed: boolean, edges: (p: Track
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (shade.length) g.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   return g;
@@ -143,6 +151,7 @@ const BARRIER_PROFILE: [number, number][] = [
 
 export class TrackView {
   readonly group = new THREE.Group();
+  private readonly board: RaceBoard;
   private boostTex: THREE.Texture;
   private boostMat: THREE.MeshBasicMaterial;
   /** The ground meshes (terrain, cliff faces, bridges); `stats` holds triangle counts. */
@@ -197,8 +206,23 @@ export class TrackView {
           ? new THREE.MeshStandardMaterial({ map: trailTexture(), roughness: 0.96, metalness: 0 })
           : mall
             ? new THREE.MeshStandardMaterial({ map: mallRoadTexture(), roughness: 0.35, metalness: 0.05 }) // (Palm Plaza: polished stone tiles)
-            : new THREE.MeshStandardMaterial({ map: roadTexture(), roughness: 0.86, metalness: 0, roughnessMap: asphalt.roughnessMap });
-      alongTrack((p) => [{ d: -hw, h: lift(p, -hw) + 0.02 }, { d: 0, h: lift(p, 0) + 0.02 }, { d: hw, h: lift(p, hw) + 0.02 }], 12, roadMat);
+            : new THREE.MeshStandardMaterial({ map: roadTexture(def.name), color: def.name === 'Midnight Midway' ? '#c0aaff' : '#ffffff', roughness: 0.86, metalness: 0, roughnessMap: asphalt.roughnessMap });
+      // Bake broad wear into the road itself. The rubber line runs toward the
+      // inside of each bend. No decals, per-frame work or extra draw calls.
+      roadMat.vertexColors = true;
+      const lanes = Array.from({ length: 13 }, (_, i) => (i - 6) / 6);
+      alongTrack((p) => {
+        const bend = Math.tanh(p.curvature * 28);
+        const line = -0.58 * bend;
+        const wear = (mall ? 0.05 : 0.12) + 0.13 * Math.abs(bend);
+        return lanes.map((u) => {
+          const d = hw * u;
+          const rubber = Math.exp(-18 * (u - line) ** 2);
+          const edge = 0.25 * Math.abs(u) ** 10;
+          const shade = 1 - edge + (planks || mushroom ? 1 : -1) * wear * rubber;
+          return { d, h: lift(p, d) + 0.02, shade };
+        });
+      }, 12, roadMat);
 
       // Rounded raised kerbs with red/white stone bands.
       const kerb = kerbMaps();
@@ -379,10 +403,11 @@ export class TrackView {
     // Start/finish line + gantry
     const s0 = track.samples[0];
     const checker = checkerTexture();
-    checker.repeat.set(def.width / 1.5, 1);
+    checker.repeat.set(Math.max(1, Math.round(def.width / (2 * track.spacing))), 1);
     const line = add(strip([s0, track.samples[1]], false, (p) => [{ d: -hw, h: lift(p, -hw) + 0.04 }, { d: hw, h: lift(p, hw) + 0.04 }], track.spacing), new THREE.MeshStandardMaterial({ map: checker, roughness: 0.6 }));
     line.renderOrder = 1;
-    this.group.add(buildGantry(s0, hw + 1.5));
+    this.board = new RaceBoard(s0, def.name);
+    this.group.add(buildGantry(s0, hw + 1.5), this.board.mesh);
 
     // Starting grid: a painted box per kart (a bar across the front and two side ticks).
     const gridPos: number[] = [];
@@ -395,12 +420,17 @@ export class TrackView {
       const rz = -fx;
       const c = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
       const base = gridPos.length / 3;
-      for (const [a, b] of c) gridPos.push(cx + rx * (ox + a * w / 2) + fx * (oz + b * l / 2), y, cz + rz * (ox + a * w / 2) + fz * (oz + b * l / 2));
+      // A single height lets the grid paint disappear into banked approaches.
+      for (const [a, b] of c) {
+        const x = cx + rx * (ox + a * w / 2) + fx * (oz + b * l / 2);
+        const z = cz + rz * (ox + a * w / 2) + fz * (oz + b * l / 2);
+        gridPos.push(x, (track.sample(x, z)?.height ?? y) + 0.055, z);
+      }
       gridIdx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     };
     for (let i = 0; i < GRID_SIZE; i++) {
       const g = track.gridSpot(i);
-      const y = (track.sample(g.x, g.z)?.height ?? 0) + 0.05;
+      const y = track.sample(g.x, g.z)?.height ?? 0;
       quad(g.x, g.z, y, g.heading, 0, 1.6, 2.6, 0.22);
       quad(g.x, g.z, y, g.heading, -1.3, 0.8, 0.2, 1.8);
       quad(g.x, g.z, y, g.heading, 1.3, 0.8, 0.2, 1.8);
@@ -446,6 +476,12 @@ export class TrackView {
       this.mallView = new MallView(track, { ribbon, runs });
       this.group.add(this.mallView.group);
     }
+    this.venue = new Venue(track);
+    this.group.add(this.venue.group);
+    if (def.name === 'Midnight Midway') {
+      this.midway = new Midway(track);
+      this.group.add(this.midway.group);
+    }
     // Mushroom Valley: giant caps, gorge mist and the glowing cave (added after the merge: they animate).
     if (isMushroom(track)) {
       this.mushrooms = new MushroomView(track);
@@ -461,6 +497,8 @@ export class TrackView {
 
   /** Mushroom Valley: the caps, mist and cave (null on other tracks). */
   private mushrooms: MushroomView | null = null;
+  private midway: Midway | null = null;
+  private readonly venue: Venue;
 
   /** Treetop tracks: the leaves that fly up when a kart drives through a leaf pile (null elsewhere). */
   private leafBursts: LeafBurstView | null = null;
@@ -472,13 +510,16 @@ export class TrackView {
   }
 
   /** Animate (boost arrows and glow, water, lava, flags and foliage through the shared clock). */
-  update(time: number): void {
+  update(time: number, raceTime?: number): void {
+    this.board.update(raceTime);
     ENV_TIME.value = time;
     this.mushrooms?.update(time);
+    this.midway?.update(time);
+    this.venue.update(time, raceTime);
     this.rainbow?.update(time);
     this.mallView?.update(time);
-    this.boostTex.offset.y = -time * 2.2;
-    const k = 2.4 + 0.9 * Math.sin(time * 6);
+    this.boostTex.offset.y = -(time * 1.45 % 1);
+    const k = 1.85 + 0.28 * Math.sin(time * 6);
     this.boostMat.color.setRGB(k, k, k);
   }
 }

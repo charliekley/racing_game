@@ -311,6 +311,18 @@ export class World {
     } else {
       s = track.project(k.pos.x, k.pos.z, k.trackIndex).s - 20;
     }
+    // A checkpoint can be in the middle of a mandatory flight. Walking
+    // backwards to the first solid sample there can strand the kart just
+    // beyond the capture line. Give it a short run-up to re-enter instead.
+    for (const c of track.cannons) {
+      if (!c.mandatory) continue;
+      const ahead = track.deltaS(c.mouth.s, s);
+      if (ahead >= 0 && ahead < track.deltaS(c.mouth.s, c.landing.s)) {
+        s = c.mouth.s - 9;
+        k.cannonCooldown = 0;
+        break;
+      }
+    }
     // Never drop anyone into the water.
     while (track.inGap(s)) s -= 4;
     const lateral = ((slot % 3) - 1) * 2.5; // don't stack karts that fall in together

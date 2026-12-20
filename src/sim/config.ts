@@ -342,9 +342,9 @@ export const BOTS = {
 
 /** Camera feel (render-only, doesn't affect the sim). */
 export const CAMERA = {
-  /** Behind and above the kart (m): close and low, so the driver's head and face are in frame (was 5.0 / 2.2). */
-  distance: 3.9,
-  height: 1.75,
+  /** Leave room to read the apex past a full grid of drivers. */
+  distance: 4.9,
+  height: 2.38,
   /** How far ahead of the kart the camera looks (m). */
   lookAhead: 4,
   /** Extra sideways look into turns (m per rad/s of yaw rate). */
@@ -355,7 +355,7 @@ export const CAMERA = {
    * Smoothing makes the camera trail its target by about speed x followLag (3.4 m at top speed). This share of
    * that trail is cancelled by aiming ahead, so the camera stays closer at speed but still drifts back a bit.
    */
-  lagLead: 0.55,
+  lagLead: 0.45,
   /** Extra distance at top speed, as a share of `distance` (the "speed zoom-out"). */
   speedPull: 0.07,
   fovBase: 68,

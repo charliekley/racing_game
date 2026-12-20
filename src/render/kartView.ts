@@ -7,6 +7,7 @@
  *  - the driver (see kart/driverRig.ts): hands on the turning steering wheel,
  *    leaning, looking into the turn, boost lean-back, trick spin, dizzy wobble.
  */
+import { Suspension } from './ride';
 import * as THREE from 'three';
 import type { KartState } from '../sim/kart';
 import type { Ground } from '../sim/ground';
@@ -42,6 +43,19 @@ export interface InterpolatedKart {
 const FLIP_TIME = 0.75;
 
 export class KartView {
+  // Ground contact stays readable even when split-screen disables shadow maps.
+  private readonly contact = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.55, 3.25).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+      uniforms: { opacity: {value: .65} },
+      vertexShader: `varying vec2 v;
+        void main(){v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0);}`,
+      fragmentShader: `varying vec2 v; uniform float opacity;
+        void main(){vec2 d = v*v; float a = 1.0 - smoothstep(.05, 1.0, dot(d,d));
+          gl_FragColor = vec4(.012,.008,.027,opacity*a);}`,
+    }),
+  );
   readonly model: KartModel;
   private lean = 0;
   private pitch = 0;
@@ -60,8 +74,9 @@ export class KartView {
   /** Set true when the race is over for this kart: the driver cheers. */
   finished = false;
   // Suspension: a damped spring on the body's height, kicked by hops and landings.
-  private bob = 0;
-  private bobVel = 0;
+  private spring = new Suspension();
+  private clock = 0;
+  private roughness = 0;
   private lastSpeed = 0;
   private accel = 0;
   private lastVy = 0;
@@ -112,7 +127,7 @@ export class KartView {
     const l = loadout ?? DEFAULT_LOADOUT;
     this.model = buildKartModel(colorHex, l.kart, l.character, undefined, loadout ? paletteFor(l.character) : undefined);
     this.model.root.rotation.order = 'YXZ'; // yaw first, then pitch/roll in the kart's own frame
-    scene.add(this.model.root);
+    scene.add(this.model.root, this.contact);
     this.sparks = new SparkEmitter(scene);
     // Each body style marks where its exhausts end; the flame shoots along the marker's -Z.
     for (const marker of this.model.exhausts) {
@@ -145,7 +160,9 @@ export class KartView {
     p.z = prev.pos.z + (cur.pos.z - prev.pos.z) * alpha;
     p.heading = lerpAngle(prev.heading, cur.heading, alpha);
     p.speed = prev.speed + (cur.speed - prev.speed) * alpha;
-    p.yawRate = cur.yawRate;
+    p.yawRate = prev.yawRate + (cur.yawRate - prev.yawRate) * alpha;
+    const steer = prev.steer + (cur.steer - prev.steer) * alpha;
+    this.clock += dt;
 
     const m = this.model;
     m.root.position.set(p.x, p.y, p.z);
@@ -154,7 +171,8 @@ export class KartView {
     const targetDriftYaw = cur.driftDir === 0 ? 0 : -cur.driftDir * 0.22;
     this.driftYaw += (targetDriftYaw - this.driftYaw) * (1 - Math.exp(-dt / 0.1));
     // Spin-out after a hit: two full turns while control is lost.
-    const spinYaw = cur.spinTime > 0 ? (1 - cur.spinTime / KART.spinTime) * Math.PI * 4 : 0;
+    const spin = cur.spinTime > prev.spinTime ? cur.spinTime : prev.spinTime + (cur.spinTime - prev.spinTime) * alpha;
+    const spinYaw = spin > 0 ? (1 - spin / KART.spinTime) * Math.PI * 4 : 0;
     m.root.rotation.y = p.heading + this.driftYaw + spinYaw;
 
     // Tilt with the ground (slopes, banking, ramp) or nose up/down in the air.
@@ -172,6 +190,14 @@ export class KartView {
       targetRoll = Math.atan2(hl - hr, 1.4);
     } else if (!cur.grounded) {
       targetPitch = -Math.atan2(cur.vel.y, Math.max(5, Math.abs(cur.speed))) * 0.6;
+    }
+    const shadow = this.contact;
+    const floor = cur.grounded ? p.y : ground?.sample(p.x,p.z,cur.trackIndex)?.height;
+    shadow.visible = floor != null && !cur.flight && p.y - floor < 5;
+    if (shadow.visible && floor != null) {
+      shadow.position.set(p.x, floor + .035, p.z);
+      shadow.rotation.set(cur.grounded ? targetPitch : 0, p.heading, targetRoll, 'YXZ');
+      shadow.material.uniforms.opacity.value = .68 * (1 - Math.max(0,p.y-floor)/5);
     }
     // Inside a launch cannon: nose up the barrel while loading; in the air see below.
     const fl = cur.flight;
@@ -217,20 +243,20 @@ export class KartView {
     m.body.rotation.x = -0.035 * Math.min(1, Math.abs(p.speed) / KART.maxSpeed) - this.accel * 0.05;
 
     // Suspension bob: a spring-damper on the body height. Landing compresses it, a hop kicks it up.
-    if (cur.grounded && !this.wasGrounded) this.bobVel -= Math.min(6, Math.max(0, -this.lastVy)) * 0.7 + 0.8;
+    if (cur.grounded && !this.wasGrounded) this.spring.velocity -= Math.min(6, Math.max(0, -this.lastVy)) * 0.7 + 0.8;
     if (cur.hopping && !this.wasHopping) {
-      this.bobVel += 1.6;
+      this.spring.velocity += 1.6;
       this.rig.bump(0.6);
     }
     this.wasGrounded = cur.grounded;
     this.wasHopping = cur.hopping;
     this.lastVy = cur.vel.y;
-    if (dt > 0) {
-      const sub = Math.min(dt, 1 / 30);
-      this.bobVel += (-260 * this.bob - 14 * this.bobVel) * sub;
-      this.bob += this.bobVel * sub;
-    }
-    const bob = THREE.MathUtils.clamp(this.bob, -0.07, 0.08);
+    this.spring.advance(dt);
+    // Distance-driven suspension chatter fades out at rest and in the air.
+    const rough = cur.grounded && cur.surface === 'offroad' ? Math.min(1, Math.abs(p.speed) / 14) : 0;
+    this.roughness += (rough - this.roughness) * (1 - Math.exp(-dt / 0.08));
+    const chatter = this.roughness * (0.014 * Math.sin(2.7 * this.wheelSpin) + 0.008 * Math.sin(4.1 * this.wheelSpin));
+    const bob = THREE.MathUtils.clamp(this.spring.height + chatter, -0.07, 0.08);
     m.body.position.y = bob;
     // Squash and stretch (volume-preserving): taller when the body is stretching up, wider when compressed.
     const sq = bob * 1.1;
@@ -239,13 +265,13 @@ export class KartView {
     // Wheels spin by their own radius and the front pair steers; they droop a little while airborne.
     this.wheelSpin += dt * p.speed;
     for (let i = 0; i < m.wheels.length; i++) m.wheels[i].rotation.x = this.wheelSpin / m.wheelRadii[i];
-    for (const pivot of m.frontPivots) pivot.rotation.y = -cur.steer * 0.45;
+    for (const pivot of m.frontPivots) pivot.rotation.y = -steer * 0.45;
 
     // Driver animation.
     const inp = this.riderInput;
     if (cur.trickDone && !cur.grounded) this.trickT = this.trickT < 0 ? 0 : Math.min(1, this.trickT + dt / 0.7);
     else this.trickT = -1;
-    inp.steer = cur.steer;
+    inp.steer = steer;
     inp.bodyRoll = this.lean;
     inp.accel = this.accel;
     inp.speed01 = Math.min(1, Math.abs(p.speed) / KART.maxSpeed);
@@ -268,14 +294,14 @@ export class KartView {
     this.rig.update(dt, inp);
 
     // Drift sparks from the rear wheels (dust while charging, then blue/orange).
-    m.root.updateMatrixWorld();
+    // localToWorld updates its ancestor chain. Leave the full subtree for the scene pass.
     if (cur.driftDir !== 0 && cur.grounded) {
       this.sparks.setTier(cur.driftTier);
       this.back.set(-fx, 0, -fz);
       for (const c of m.rearWheelContacts) {
         this.tmp.copy(c);
         m.root.localToWorld(this.tmp);
-        this.sparks.emit(this.tmp, this.back, cur.driftTier === 0 ? 1 : 2);
+        this.sparks.emit(this.tmp, this.back, (cur.driftTier === 0 ? 60 : 120) * dt);
       }
     }
     // Sparkling trail while flying out of a cannon.
@@ -283,7 +309,7 @@ export class KartView {
       this.sparks.setTier(1);
       this.back.set(-fx, 0, -fz);
       this.tmp.set(p.x, p.y + 0.4, p.z);
-      this.sparks.emit(this.tmp, this.back, 3);
+      this.sparks.emit(this.tmp, this.back, 180 * dt);
     }
     this.sparks.update(dt);
 
@@ -292,13 +318,13 @@ export class KartView {
     for (const f of this.flames) {
       f.visible = boosting;
       if (boosting) {
-        const s = 0.8 + Math.random() * 0.5 + Math.min(1, cur.boostTime) * 0.4;
+        const s = 1.05 + 0.16 * Math.sin(69 * this.clock) + 0.09 * Math.sin(101 * this.clock) + Math.min(1, cur.boostTime) * 0.4;
         f.scale.set(1, 1, s);
       }
     }
 
     // Nova glow, the Rocket capsule, the Storm cloud, and a shot being dragged behind the kart.
-    const now = performance.now() / 1000;
+    const now = this.clock;
     this.aura.update(now, cur.starTime > 0);
     this.shell.update(dt, now, cur.rocketTime > 0, cur.rocketTime);
     this.cloud.update(dt, p.x, p.y, p.z, cur.zapTime, ITEMS.stormZapSeconds);
@@ -367,7 +393,9 @@ export class KartView {
 
   dispose(scene: THREE.Scene): void {
     this.aura.dispose();
-    scene.remove(this.model.root);
+    scene.remove(this.model.root, this.contact);
+    this.contact.geometry.dispose();
+    this.contact.material.dispose();
     scene.remove(this.cloud.object);
     this.cloud.dispose();
     this.sparks.dispose(scene);

@@ -41,13 +41,13 @@ const points: [number, number, number][] = [
   [-80, -150, 14], //  0: start/finish line, heading east (island A): hump chain on the first bend
   [-65, -150, 14], //  1
   [-43.3, -148.4, 14], //  2
-  [-22, -143.7, 14], //  3
-  [-1.6, -135.9, 14], //  4: end of the hump chain
-  [17.5, -130.9, 14], //  5
-  [37.1, -133, 14], //  6
-  [54.8, -141.9, 14], //  7
-  [73.6, -151.1, 14], //  8
-  [94.5, -152.6, 14.1], //  9
+  [-22, -143.7, 14.88], //  3
+  [-1.6, -135.9, 17.0], //  4: end of the hump chain
+  [17.5, -130.9, 19.12], //  5
+  [37.1, -133, 20.0], //  6
+  [54.8, -141.9, 19.12], //  7
+  [73.6, -151.1, 17.0], //  8
+  [94.5, -152.6, 14.98], //  9
   [114.5, -146.1, 14.3], // 10
   [130.5, -132.7, 14.7], // 11: island A: S-bend done; EXPOSED BRIDGE 1 (A to B) starts
   [141.9, -117.2, 15.2], // 12
@@ -55,37 +55,37 @@ const points: [number, number, number][] = [
   [160, -83.4, 16.4], // 14
   [166.5, -65.4, 17], // 15: bridge 1 ends: island B (boost pad)
   [168.9, -47.1, 17.6], // 16
-  [165.2, -29.1, 18.3], // 17
-  [155.7, -13.3, 18.8], // 18
-  [146.9, 0.7, 19.3], // 19
-  [142.6, 16.7, 19.7], // 20
-  [143.4, 33.3, 19.9], // 21
-  [149, 48.8, 20], // 22
-  [155.5, 68.5, 20], // 23
-  [155, 89.2, 20.1], // 24
-  [147.5, 108.5, 20.1], // 25: island B: serpentine, first hairpin starts
-  [142, 126.9, 20.2], // 26
-  [146.2, 145.7, 20.3], // 27
-  [159.1, 160, 20.4], // 28
-  [177.3, 166.1, 20.5], // 29
-  [196.2, 162.6, 20.6], // 30
-  [215.3, 159.1, 20.7], // 31
-  [233.6, 165.4, 20.8], // 32
-  [246.4, 179.9, 20.9], // 33
-  [250.4, 198.9, 20.9], // 34
-  [244.5, 217.4, 21], // 35
+  [165.2, -29.1, 18.9], // 17
+  [155.7, -13.3, 21.05], // 18
+  [149.4, 0.7, 23.8], // 19
+  [145.5, 16.7, 26.45], // 20
+  [145.6, 33.3, 28.3], // 21
+  [149, 48.8, 29.0], // 22
+  [155.5, 68.5, 28.4], // 23
+  [155, 89.2, 26.85], // 24
+  [147.5, 108.5, 24.6], // 25: island B: serpentine, first hairpin starts
+  [140.2, 126.9, 22.45], // 26
+  [144.1, 145.7, 20.9], // 27
+  [157.9, 160, 20.4], // 28
+  [177.3, 166.1, 21.23], // 29
+  [196.2, 162.6, 23.1], // 30
+  [215.3, 159.1, 24.97], // 31
+  [233.6, 165.4, 25.8], // 32
+  [246.4, 179.9, 25.17], // 33
+  [250.4, 198.9, 23.4], // 34
+  [244.5, 217.4, 21.73], // 35
   [230.2, 230.5, 21], // 36: island B: second hairpin done; boost pad, then the first VOID JUMP north
   [217.5, 238.1, 21.2], // 37
   [205.4, 246.7, 21.5], // 38
   [194.1, 256.3, 21.8], // 39: landing on island C
   [179.3, 266.2, 22], // 40
-  [162.1, 270.8, 22.1], // 41
-  [144.3, 269.7, 22.3], // 42
-  [125.7, 268.7, 22.5], // 43
-  [107.8, 273.9, 22.8], // 44
-  [92.7, 284.9, 23.2], // 45
-  [82.2, 300.2, 23.5], // 46
-  [73.8, 314.3, 23.7], // 47
+  [162.1, 270.8, 22.83], // 41
+  [144.3, 269.7, 24.8], // 42
+  [125.7, 268.7, 26.77], // 43
+  [107.8, 273.9, 27.8], // 44
+  [92.7, 284.9, 27.47], // 45
+  [82.2, 300.2, 26.0], // 46
+  [73.8, 314.3, 24.43], // 47
   [62.7, 326.4, 23.9], // 48
   [49.4, 336, 24], // 49: island C: left curve; the CANNON mouth is on its right side near point 46.8; EXPOSED BRIDGE 2 (C to D) starts
   [32.4, 344.8, 24.1], // 50
@@ -104,15 +104,15 @@ const points: [number, number, number][] = [
   [-231.4, 149.8, 27.8], // 63
   [-228.6, 131.1, 27.1], // 64
   [-217.6, 115.9, 26.4], // 65
-  [-200.8, 107.3, 25.6], // 66
-  [-182, 107.4, 24.7], // 67
-  [-162.9, 107.4, 23.8], // 68
-  [-146, 98.6, 22.9], // 69
-  [-135.1, 82.9, 22], // 70
-  [-132.7, 64, 21.1], // 71: island E: hairpin pair
-  [-139, 44.9, 20.2], // 72
-  [-152.2, 29.8, 19.3], // 73
-  [-170.4, 21.1, 18.4], // 74
+  [-200.8, 107.3, 26.36], // 66
+  [-182, 107.4, 27.46], // 67
+  [-162.9, 107.4, 29.04], // 68
+  [-146, 98.6, 30.14], // 69
+  [-135.1, 82.9, 30.0], // 70
+  [-132.7, 64, 28.34], // 71: island E: hairpin pair
+  [-139, 44.9, 25.44], // 72
+  [-152.2, 29.8, 22.06], // 73
+  [-170.4, 21.1, 19.16], // 74
   [-189.8, 11.5, 17.6], // 75
   [-203.3, -5.4, 16.9], // 76
   [-208.4, -26.4, 16.2], // 77
@@ -130,12 +130,13 @@ const points: [number, number, number][] = [
 
 export const cloudGarden: TrackDef = {
   name: 'Cloud Garden',
-  blurb: 'Sky islands joined by bridges and void jumps. Get fired across the open sky by the cannon.',
+  blurb: 'Read the spinning flowers, hold the upwind line and launch through a garland in the clouds.',
   points,
-  width: 14,
+  width: 15,
   offroadWidth: 6,
   bankPerCurvature: 4,
-  maxBankDeg: 8,
+  maxBankDeg: 10,
+  itemRowSpacing: 170,
   walls: [
     // Fence both sides of the chasm run so nobody drives around the gap.
     { from: 36.3, to: 37.7, side: 'both' },
@@ -143,6 +144,8 @@ export const cloudGarden: TrackDef = {
     { from: 57.1, to: 58.35, side: 'both' },
   ],
   ramps: [
+    { at: 23.6, length: 14, height: 1.35, shape: 'hump' },
+    { at: 71.2, length: 10, height: 1.16, shape: 'kicker' },
     // Island A: a chain of humps to wake you up.
     { at: 0.8, length: 14, height: 1.0, shape: 'hump' },
     { at: 1.8, length: 14, height: 1.0, shape: 'hump' },
@@ -154,7 +157,16 @@ export const cloudGarden: TrackDef = {
     // Double kicker on island E, a little after the cannon landing.
     { at: 64.0, length: 24, height: 1.4, shape: 'double' },
   ],
+  floatingItemRows: [{ at: 38.1, lift: 3.45 }],
   boostPads: [
+    { at: 13.2, offset: -0.46, length: 8, width: 4.1 },
+    { at: 51.1, offset: 0.46, length: 8, width: 4.1 },
+    { at: 67, offset: -0.46, length: 8, width: 4.1 },
+    { at: 81, offset: -0.46, length: 8, width: 4.1 },
+    // Optional outside lines. An early drift release sets up the exit pad.
+    { at: 10.0, offset: 0.49, length: 8, width: 3.6 },
+    { at: 29.5, offset: -0.5, length: 8, width: 3.6 },
+    { at: 48.2, offset: -0.52, length: 8, width: 3.6 },
     { at: 36.0, offset: 0, length: 8, width: 5 }, // speed for the first void jump
     { at: 15.3, offset: 0, length: 8, width: 5 }, // welcome to island B
     { at: 78.4, offset: 0, length: 8, width: 5 }, // down the home bridge
@@ -186,5 +198,5 @@ export const cloudGarden: TrackDef = {
     { kind: 'gust', from: 78.1, to: 82.9, dir: 1, strength: 110, period: 5, phase: 1, warn: 1.2, active: 1.8 },
   ],
   // THE CANNON: mandatory. Mouth = the pad at point 58, landing = point 62 on island E (about 195 m away, 175 m of it sky).
-  cannons: [{ at: 58, offset: 0, target: { at: 62, offset: 0 }, flightTime: 4.6, apex: 16, mandatory: true }],
+  cannons: [{ at: 58, offset: 0, target: { at: 62, offset: 0 }, flightTime: 4.6, apex: 38, mandatory: true }],
 };

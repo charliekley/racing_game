@@ -119,7 +119,7 @@ export function pickPose(species: Species, t: number, out: PickPose = { ...NEUTR
       const hop = bump(t, 0.62, 1.34);
       out.squash = -0.18 * bump(t, 0.0, 0.3) - 0.16 * bump(t, 1.34, 1.5) + 0.12 * hop;
       out.torsoPitch = 0.18 * bump(t, 0.22, 0.62);
-      out.headPitch = 0.42 * bump(t, 0.22, 0.62) - 0.2 * hop;
+      out.headPitch = 0.29 * bump(t, 0.22, 0.62) - 0.2 * hop;
       out.armsUp = 0.8 * bump(t, 0.7, 1.3);
       out.lift = 0.42 * hop;
       break;

@@ -73,8 +73,9 @@
   border: 0.7cqh solid rgba(255, 255, 255, 0.9);
   background: radial-gradient(circle at 50% 35%, rgba(70, 80, 140, 0.75), rgba(10, 12, 40, 0.8));
   box-shadow: 0 0.6cqh 1.4cqh rgba(0, 0, 0, 0.5), inset 0 0 2cqh rgba(0, 0, 0, 0.5);
-  transition: box-shadow 0.2s, border-color 0.2s;
+  transition: box-shadow 0.2s, border-color 0.2s, opacity 0.15s;
 }
+.hud-item:not(.rolling):not(.filled) { opacity: 0; }
 .view-hud.solo .hud-item { top: 3cqh; }
 .hud-item canvas { width: 100%; height: 100%; display: block; }
 .hud-item.rolling { animation: slot-roll 0.28s linear infinite; border-color: #ffd23f; box-shadow: 0 0 2.2cqh #ffd23f, 0 0.6cqh 1.4cqh rgba(0, 0, 0, 0.5); }
@@ -168,20 +169,20 @@
 .hud-center.show { opacity: 1; animation: toast-in 0.4s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
 @keyframes toast-in { 0% { transform: translate(-50%, -50%) scale(0.3); } 100% { transform: translate(-50%, -50%) scale(1); } }
 /* Countdown digits: slam in big, then shrink and fade over one second. */
-.hud-center[data-kind='count'] { font-size: 34cqh; -webkit-text-stroke: 1.8cqh var(--ink); text-shadow: 0 1.5cqh 0 rgba(0, 0, 0, 0.4); }
+.hud-center[data-kind='count'] { top: 28%; font-size: 17cqh; -webkit-text-stroke: 1cqh var(--ink); text-shadow: 0 1.5cqh 0 rgba(0, 0, 0, 0.4); }
 .hud-center[data-kind='count'].show { animation: count-pop 1s ease-out both; }
 .hud-center[data-n='3'] { color: #ff5468; }
 .hud-center[data-n='2'] { color: #ffc21f; }
 .hud-center[data-n='1'] { color: #4cf08a; }
 @keyframes count-pop {
-  0% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; filter: blur(1cqh); }
+  0% { transform: translate(-50%, -50%) scale(1.4); opacity: 0; filter: blur(1cqh); }
   18% { transform: translate(-50%, -50%) scale(0.92); opacity: 1; filter: none; }
   30% { transform: translate(-50%, -50%) scale(1.05); }
   75% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
   100% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
 }
 /* GO!: explodes outward. */
-.hud-center[data-kind='go'] { font-size: 40cqh; color: #7dff7a; -webkit-text-stroke: 1.8cqh #05431f; text-shadow: 0 1.5cqh 0 #05431f, 0 0 6cqh #7dff7a; }
+.hud-center[data-kind='go'] { top: 28%; font-size: 19cqh; color: #7dff7a; -webkit-text-stroke: 1.8cqh #05431f; text-shadow: 0 1.5cqh 0 #05431f, 0 0 6cqh #7dff7a; }
 .hud-center[data-kind='go'].show { animation: go-pop 0.95s ease-out both; }
 @keyframes go-pop {
   0% { transform: translate(-50%, -50%) scale(0.4) rotate(-6deg); opacity: 0; }

@@ -91,3 +91,12 @@ describe('songs', () => {
     expect(new Set(tunes.map((id) => SONGS[id].bpm)).size).toBe(TRACKS.length);
   });
 });
+
+it.each(Object.entries(SONGS))('%s has four complete eight-bar sections with a contrasting bridge', (_, song) => {
+  expect(songSteps(song)).toBe(512);
+  expect(song.lead.bars.slice(16,24)).not.toEqual(song.lead.bars.slice(0,8));
+  for (const line of song.drums) expect(line).toMatch(/^[KkSsho.]{16}$/);
+  for (const line of song.arp!.bars) expect(line.split(' ')).toHaveLength(8);
+  const events = notesBetween(song,0,512);
+  expect(events.every(n=>Number.isFinite(n.midi) && n.step+n.dur<=512)).toBe(true);
+});

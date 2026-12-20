@@ -241,11 +241,11 @@ const LOOKS: Record<Mood, Look> = {
     exposure: 0.96, fogNear: 150, fogFar: 520, bloom: 0.42, bloomThreshold: 1.0, saturation: 1.3, contrast: 1.16,
     tint: '#fff2e0', vignette: 0.3, stars: 0, aurora: 0, cloudCover: 0.1,
   },
-  // Not used by the current tracks, but ready: stars, aurora and a cool moon-ish light.
+  // Midnight Midway: stars, aurora and a cool moon-ish light.
   night: {
-    sunColor: '#a9c4ff', sunIntensity: 1.4, sunAzimuth: 30, sunElevation: 35, hemiIntensity: 0.5, envIntensity: 0.7,
+    sunColor: '#ffe6ed', sunIntensity: 2.0, sunAzimuth: 30, sunElevation: 35, hemiIntensity: 1.35, envIntensity: 1.0,
     exposure: 1.2, fogNear: 100, fogFar: 600, bloom: 0.7, bloomThreshold: 0.8, saturation: 1.1, contrast: 1.1,
-    tint: '#e8eeff', vignette: 0.4, stars: 1, aurora: 0.8, cloudCover: 0.2,
+    tint: '#e8eeff', vignette: 0.4, stars: 1, aurora: 0.42, cloudCover: 0.2,
   },
 };
 

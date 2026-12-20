@@ -508,7 +508,7 @@ export interface MusicStyle {
 
 interface NoteOpts {
   /** Oscillators layered for this note: waveform, detune (cents) and relative level. */
-  waves: { type: OscillatorType; detune?: number; level?: number; octave?: number }[];
+  waves: { type: OscillatorType; spectrum?: PeriodicWave; detune?: number; level?: number; octave?: number }[];
   f: number;
   /** Time the key is held (s); the sound then rings out for the release time. */
   dur: number;
@@ -568,7 +568,8 @@ function note(env: SynthEnv, t: number, o: NoteOpts): void {
   }
   for (const w of o.waves) {
     const osc = ctx.createOscillator();
-    osc.type = w.type;
+    if (w.spectrum) osc.setPeriodicWave(w.spectrum);
+    else osc.type = w.type;
     osc.frequency.value = o.f * Math.pow(2, w.octave ?? 0);
     if (w.detune) osc.detune.value = w.detune;
     if (vibDepth) vibDepth.connect(osc.frequency);
@@ -582,8 +583,36 @@ function note(env: SynthEnv, t: number, o: NoteOpts): void {
   }
 }
 
+// Band-limited overtone recipes. One wavetable per context and instrument.
+const spectra = {
+  triangle: [0, 1, .36, .1, .04, .12], // electric keys
+  sawtooth: [0, 1, .62, .44, .26, .19, .09, .07, .04], // brass
+  square: [0, 1, .08, .49, .04, .23, 0, .09], // reed
+  sine: [0, 1, .09, .12, .22, 0, 0, .035], // glass
+  custom: [0, 1, .54, .26, .12, .07], // bass
+};
+const tables = new WeakMap<BaseAudioContext, Map<OscillatorType, PeriodicWave>>();
+function timbre(ctx: BaseAudioContext, key: OscillatorType) {
+  let map = tables.get(ctx);
+  if (!map) tables.set(ctx, map = new Map());
+  let wave = map.get(key);
+  if (!wave) {
+    const amps = new Float32Array(spectra[key]);
+    wave = ctx.createPeriodicWave(new Float32Array(amps.length), amps);
+    map.set(key, wave);
+  }
+  return wave;
+}
+
 /** Play one drum hit or note of the background music. `dur` is in seconds. */
-export function musicNote(env: SynthEnv, t: number, voice: VoiceName, midi: number, dur: number, style: MusicStyle): void {
+export function musicNote(env: SynthEnv, t: number, voice: VoiceName, midi: number, dur: number, style: MusicStyle, step = 0, finale = false): void {
+  const accent = step % 4 === 0 ? 1 : step % 2 === 0 ? .86 : .68;
+  if (env.ctx.createStereoPanner && (voice === 'arp' || voice === 'pad' || voice === 'hat')) {
+    const pan = env.ctx.createStereoPanner();
+    pan.pan.value = voice === 'hat' ? -.19 : voice === 'arp' ? .32 : midi % 2 ? -.27 : .21;
+    pan.connect(env.out);
+    env = { ...env, out: pan };
+  }
   const f = midiToFreq(midi);
   switch (voice) {
     case 'kick':
@@ -592,37 +621,40 @@ export function musicNote(env: SynthEnv, t: number, voice: VoiceName, midi: numb
       noiseBurst(env, t, { dur: 0.012, gain: 0.08, f0: 2500, q: 0.7, a: 0.001 });
       break;
     case 'snare':
-      noiseBurst(env, t, { dur: 0.14, gain: 0.3, f0: 1900, q: 0.7 });
+      noiseBurst(env, t, { dur: 0.14, gain: 0.25 * accent, f0: 2350, q: 0.7 });
       tone(env, t, { type: 'triangle', f0: 210, f1: 130, dur: 0.09, gain: 0.22 });
       break;
     case 'hat':
-      noiseBurst(env, t, { dur: 0.035, gain: 0.1, filter: 'highpass', f0: 7500 });
+      noiseBurst(env, t, { dur: 0.035, gain: 0.066 * accent, filter: 'highpass', f0: 7100 });
       break;
     case 'openHat':
-      noiseBurst(env, t, { dur: 0.14, gain: 0.1, filter: 'highpass', f0: 7000 });
+      noiseBurst(env, t, { dur: 0.14, gain: 0.064, filter: 'highpass', f0: 6700 });
       break;
     case 'bass':
-      // Saw + a sine an octave down, with a short filter "pluck" at the start: round, punchy low end.
       note(env, t, {
-        waves: [{ type: 'sawtooth' }, { type: 'sine', octave: -1 }],
-        f, dur: Math.max(0.1, dur * 0.85), gain: 0.4, a: 0.008, sustain: 0.7, decay: 0.12, release: 0.05, cutoff: 520, sweep: 3.2,
+        waves: [{ type: 'custom', spectrum: timbre(env.ctx, 'custom') }, {type:'sine', level:.32}],
+        f, dur: dur * .79, gain: .39 * accent, a: .005, sustain: .57, decay: .105, release: .034, cutoff: 370, sweep: 4,
       });
       break;
-    case 'lead':
+    case 'lead': {
+      const soft = style.leadWave === 'triangle' || style.leadWave === 'sine';
       note(env, t, {
-        waves: [{ type: style.leadWave }, { type: style.leadWave, detune: 9 }],
-        f, dur: Math.max(0.12, dur * 0.95), gain: 0.17, a: 0.012, sustain: 0.75, decay: 0.2, release: 0.08, cutoff: 3000, sweep: 1.8,
-        vib: [f * 0.005, 5.5],
+        waves: [{ type: 'custom', spectrum: timbre(env.ctx, style.leadWave) },
+          { type: 'sine', octave: 1, detune: 4, level: finale ? .29 : .085 }],
+        f, dur: dur * (dur > .33 ? .96 : .79), gain: .235 * accent, a: soft ? .005 : .024,
+        sustain: soft ? .29 : .62, decay: .17, release: soft ? .115 : .06, cutoff: 1750, sweep: 2.1,
+        vib: dur > .36 ? [f * .003, 5.1] : undefined,
       });
       break;
+    }
     case 'arp':
-      note(env, t, { waves: [{ type: 'triangle' }], f, dur: 0.1, gain: 0.1, a: 0.004, sustain: 0.2, decay: 0.06, release: 0.07, cutoff: 3500 });
+      note(env, t, { waves: [{ type:'sine' }, {type:'sine', octave:2, level:.16, detune:14}],
+        f, dur: Math.min(.36,dur), gain: .137 * accent, a:.003, sustain:.15, decay:.085, release:.09, cutoff:4000 });
       break;
     case 'pad':
-      // Soft sustained chord tone: two slightly detuned saws, dark filter, slow attack and release.
       note(env, t, {
-        waves: [{ type: 'sawtooth', detune: -7 }, { type: 'sawtooth', detune: 7 }],
-        f, dur: dur * 0.97, gain: 0.045, a: 0.18, sustain: 1, decay: 1, release: 0.25, cutoff: 1100,
+        waves: [{type:'triangle',detune:-4},{type:'sine',detune:4,level:.6}],
+        f, dur: dur * .9, gain: .056, a:.09, sustain:.62, decay:.5, release:.15, cutoff:1050,
       });
       break;
   }

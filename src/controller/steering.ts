@@ -189,7 +189,12 @@ export class SteeringProcessor {
     }
     // else: phone is lying nearly flat -> keep the previous target.
 
-    this.smoothed += (this.target - this.smoothed) * smoothingAlpha(dtMs, this.settings.smoothingMs);
+    // Keep the configured damping for tiny corrections, but catch up faster
+    // during a committed turn or countersteer. Zero smoothing stays instant.
+    const gap = Math.abs(this.target - this.smoothed);
+    const intent = Math.min(1, Math.max(0, (gap - 0.08) / 0.45));
+    const tau = this.settings.smoothingMs * (1 - 0.5 * intent);
+    this.smoothed += (this.target - this.smoothed) * smoothingAlpha(dtMs, tau);
     if (Math.abs(this.smoothed) < 1e-4) this.smoothed = 0;
     return { angleDeg: this.lastAngle, steer: this.smoothed, valid };
   }

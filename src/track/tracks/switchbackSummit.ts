@@ -32,44 +32,44 @@ const points: [number, number, number][] = [
   [0, 0, 0.0], //  0: start/finish in the valley, heading east (warm-up kicker just after it)
   [15, 0, 0.8], //  1
   [30, 0, 1.6], //  2
-  [49.1, -1.8, 2.4], //  3
-  [67.5, -7.3, 3.2], //  4
-  [85.8, -12.7, 4.0], //  5
-  [104.9, -14.6, 4.8], //  6: valley S-bend
-  [119.9, -14.6, 5.5], //  7
-  [134.9, -14.6, 6.3], //  8: leg 1 ends: HAIRPIN 1 (left) starts
-  [152.9, -9.7, 7.1], //  9
-  [166.1, 3.4, 7.9], // 10
-  [170.9, 21.4, 8.7], // 11
+  [49.1, -1.8, 2.69], //  3
+  [67.5, -7.3, 4.24], //  4
+  [85.8, -12.7, 5.96], //  5
+  [104.9, -14.6, 7.51], //  6: valley S-bend
+  [119.9, -14.6, 8.5], //  7
+  [134.9, -14.6, 9.01], //  8: leg 1 ends: HAIRPIN 1 (left) starts
+  [152.9, -9.7, 9.06], //  9
+  [166.1, 3.4, 8.94], // 10
+  [170.9, 21.4, 8.99], // 11
   [166.1, 39.4, 9.5], // 12
   [152.9, 52.6, 10.3], // 13
   [134.9, 57.4, 11.1], // 14: hairpin 1 done: leg 2 heads west (S-bends in every leg)
   [122.9, 57.4, 11.9], // 15
-  [107.7, 56, 12.7], // 16
-  [93, 51.6, 13.5], // 17
-  [73.2, 46.4, 14.3], // 18
-  [52.8, 46.4, 15.1], // 19
-  [33, 51.6, 15.8], // 20
-  [18.3, 56, 16.6], // 21
-  [3, 57.4, 17.4], // 22
-  [-9, 57.4, 18.2], // 23: leg 2 ends: HAIRPIN 2 (right) starts
-  [-27, 62.3, 19.0], // 24
-  [-40.1, 75.4, 19.8], // 25
+  [107.7, 56.8, 12.7], // 16
+  [93, 54.8, 13.79], // 17
+  [73.2, 52.2, 15.34], // 18
+  [52.8, 50.8, 17.06], // 19
+  [33, 52.2, 18.51], // 20
+  [18.3, 56, 19.6], // 21
+  [3, 57.4, 20.11], // 22
+  [-9, 57.4, 20.16], // 23: leg 2 ends: HAIRPIN 2 (right) starts
+  [-27, 62.3, 20.04], // 24
+  [-40.1, 75.4, 20.09], // 25
   [-45, 93.4, 20.6], // 26
   [-40.1, 111.4, 21.4], // 27
   [-27, 124.6, 22.2], // 28
   [-9, 129.4, 23.0], // 29: hairpin 2 done: leg 3 heads east
   [3, 129.4, 23.8], // 30
   [18.3, 128, 24.6], // 31
-  [33, 123.6, 25.4], // 32
-  [52.8, 118.4, 26.2], // 33
-  [73.2, 118.4, 26.9], // 34
-  [93, 123.6, 27.7], // 35
-  [107.7, 128, 28.5], // 36
-  [122.9, 129.4, 29.3], // 37
-  [134.9, 129.4, 30.1], // 38: leg 3 ends: HAIRPIN 3 (left) starts
-  [152.9, 134.3, 30.9], // 39
-  [166.1, 147.4, 31.7], // 40
+  [33, 123.6, 25.69], // 32
+  [52.8, 118.4, 27.24], // 33
+  [73.2, 118.4, 28.86], // 34
+  [93, 123.6, 30.41], // 35
+  [107.7, 128, 31.5], // 36
+  [122.9, 129.4, 32.01], // 37
+  [134.9, 129.4, 32.06], // 38: leg 3 ends: HAIRPIN 3 (left) starts
+  [152.9, 134.3, 31.94], // 39
+  [166.1, 147.4, 31.99], // 40
   [170.9, 165.4, 32.5], // 41
   [166.1, 183.4, 33.3], // 42
   [152.9, 196.6, 34.1], // 43
@@ -78,27 +78,27 @@ const points: [number, number, number][] = [
   [107.7, 200, 36.5], // 46
   [93, 195.6, 37.2], // 47
   [73.2, 190.4, 38.0], // 48
-  [52.8, 190.4, 38.8], // 49
-  [33, 195.6, 39.6], // 50
-  [18.3, 200, 40.4], // 51
-  [3, 201.4, 41.2], // 52
-  [-9, 201.4, 42.0], // 53: SUMMIT (42 m). The long fast downhill starts: boost pad, hump, double kicker
-  [-24, 202.3, 41.8], // 54
-  [-38.9, 204.9, 41.7], // 55
-  [-53.4, 209.3, 41.5], // 56
-  [-67.9, 213.6, 41.3], // 57
-  [-82.8, 216.2, 41.2], // 58
-  [-97.9, 217.1, 41.0], // 59: downhill: end of the S-sweeper. ROLLER SLOT: points 59 to 72 are the open-slope stretch
+  [52.8, 190.4, 39.2], // 49
+  [33, 195.6, 41.1], // 50
+  [18.3, 200, 43.4], // 51
+  [3, 201.4, 45.7], // 52
+  [-9, 201.4, 47.6], // 53: SUMMIT (42 m). The long fast downhill starts: boost pad, hump, double kicker
+  [-24, 202.3, 47.8], // 54
+  [-38.9, 204.9, 47.3], // 55
+  [-53.4, 209.3, 46.0], // 56
+  [-67.9, 213.6, 44.3], // 57
+  [-82.8, 216.2, 42.7], // 58
+  [-97.9, 217.1, 41.4], // 59: downhill: end of the S-sweeper. ROLLER SLOT: points 59 to 72 are the open-slope stretch
   [-117.4, 215.5, 40.5], // 60
   [-136.5, 210.8, 40.0], // 61
   [-154.5, 202.9, 39.5], // 62
-  [-171, 192.3, 39.0], // 63
-  [-185.5, 179.1, 38.5], // 64: downhill: long left sweeper ends
-  [-200, 167.8, 38.0], // 65
-  [-217.3, 161.3, 37.5], // 66
-  [-235.7, 160.5, 36.2], // 67
-  [-253.6, 165.2, 35.0], // 68
-  [-273.1, 170.2, 33.8], // 69
+  [-171, 192.3, 38.41], // 63
+  [-185.5, 179.1, 36.5], // 64: downhill: long left sweeper ends
+  [-200, 167.8, 34.59], // 65
+  [-217.3, 161.3, 33.5], // 66
+  [-235.7, 160.5, 32.79], // 67
+  [-253.6, 165.2, 33.0], // 68
+  [-273.1, 170.2, 33.21], // 69
   [-293.2, 168.4, 32.5], // 70
   [-311.5, 160, 31.2], // 71: downhill: chicane (blind crest just before it)
   [-325, 145.7, 30.0], // 72
@@ -143,16 +143,18 @@ const points: [number, number, number][] = [
 
 export const switchbackSummit: TrackDef = {
   name: 'Switchback Summit',
-  blurb: 'Hairpin climb, fast downhill with a double kicker, a frozen-lake shortcut, a pine forest and a ski-jump finale.',
+  blurb: 'Climb beneath the gondolas, race the avalanche chute and pick a line through the slalom.',
   points,
   width: 14,
   offroadWidth: 8,
-  bankPerCurvature: 4,
-  maxBankDeg: 8,
+  bankPerCurvature: 5,
+  maxBankDeg: 10,
+  itemRowSpacing: 160,
   walls: [
     // Barriers on the outside of the three hairpins.
     { from: 8.4, to: 13.6, side: 'outer' },
     { from: 23.4, to: 28.6, side: 'outer' },
+    { from: 26.75, to: 31.0, side: 'right' },
     { from: 38.4, to: 43.6, side: 'outer' },
     // Guard rails on the sides of the climbing legs that face the next leg, so nobody can
     // cut across the hillside from one leg to another (that would skip checkpoints).
@@ -171,7 +173,14 @@ export const switchbackSummit: TrackDef = {
     { at: 69.3, length: 14, height: 1.2, shape: 'hump' }, // a blind crest just before the chicane
     { at: 101.5, length: 12, height: 2.6, gap: 14, gapKind: 'void', shape: 'kicker' }, // ski jump
   ],
+  floatingItemRows: [{ at: 103.08, lift: 3.65 }],
   boostPads: [
+    { at: 95.5, offset: 0.45, length: 8, width: 4.1 },
+    // Optional outside lines. An early drift release sets up the exit pad.
+    { at: 14.7, offset: 0.55, length: 8, width: 3.6 },
+    { at: 29.65, offset: -0.55, length: 8, width: 3.6 },
+    { at: 45.15, offset: 0.55, length: 8, width: 3.6 },
+    { at: 91.5, offset: -0.55, length: 8, width: 3.6 },
     { at: 55.0, offset: 0, length: 8, width: 5 }, // speed for the double kicker
     { at: 101.0, offset: 0, length: 8, width: 5 }, // speed for the ski jump
   ],

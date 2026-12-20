@@ -11,6 +11,7 @@
  *  - Trick: a spin flourish with arms up. Spin-out (hit): dizzy head wobble.
  *  - Finish / celebrate: arms up and bouncing.
  */
+import { Suspension } from '../ride';
 import * as THREE from 'three';
 import type { KartModel } from '../kartModel';
 import { ARM_LEN } from './drivers';
@@ -61,8 +62,7 @@ export class DriverRig {
   private lookYaw = 0;
   private armsUp = 0;
   private boostLean = 0;
-  private squash = 0;
-  private squashVel = 0;
+  private landing = new Suspension(220, 16);
   private wasAirborne = false;
   private t = Math.random() * 10;
   private readonly baseScale: number;
@@ -81,7 +81,7 @@ export class DriverRig {
 
   /** Give the driver a little vertical kick (hops, landings). `strength` ~0.5..1.5. */
   bump(strength: number): void {
-    this.squashVel += strength * 9;
+    this.landing.velocity += strength * 9;
   }
 
   update(dt: number, inp: DriverInput): void {
@@ -100,14 +100,11 @@ export class DriverRig {
     this.lookYaw = chase(this.lookYaw, -this.steer * 0.45 + driftLook, dt, 0.09);
 
     // Landing squash: a damped spring, kicked when we touch down.
-    if (this.wasAirborne && !inp.airborne) this.squashVel += 6;
-    if (!this.wasAirborne && inp.airborne) this.squashVel -= 3;
+    if (this.wasAirborne && !inp.airborne) this.landing.velocity += 6;
+    if (!this.wasAirborne && inp.airborne) this.landing.velocity -= 3;
     this.wasAirborne = inp.airborne;
-    const k = 220;
-    const c = 16;
-    this.squashVel += (-k * this.squash - c * this.squashVel) * dt;
-    this.squash += this.squashVel * dt;
-    const sq = THREE.MathUtils.clamp(this.squash, -0.5, 0.6) * 0.1;
+    this.landing.advance(dt);
+    const sq = THREE.MathUtils.clamp(this.landing.height, -0.5, 0.6) * 0.1;
 
     // Steering wheel and body pose.
     m.steeringWheel.rotation.z = this.steer * 1.25;
@@ -138,7 +135,7 @@ export class DriverRig {
     }
 
     // --- Arms: aim each one from its shoulder at its hand point.
-    m.root.updateWorldMatrix(true, true);
+    // localToWorld and worldToLocal refresh the two required parent chains.
     for (let i = 0; i < 2; i++) {
       const arm = m.arms[i];
       _w.copy(this.handPoint[i]);

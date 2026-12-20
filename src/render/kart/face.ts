@@ -131,7 +131,7 @@ export function addFace(p: Piece, spec: FaceSpec, f: FacePose): void {
   const wide = f.wide;
   const zk = spec.zk ?? 0.75;
   const kz = zk / 0.75; // flat eyes (screens) keep their pupils flat too
-  const darkK = spec.pupilK * f.pupil;
+  const darkK = spec.pupilK * f.pupil * (spec.iris ? 1.12 : 1.06);
   const slit = spec.slit ?? 1;
 
   for (const sx of [1, -1]) {
@@ -142,14 +142,15 @@ export function addFace(p: Piece, spec: FaceSpec, f: FacePose): void {
     // White of the eye (all eye parts squash around the eye centre with `oy`).
     p.e([ex, ey, ez], [r * wide, H, r * zk * wide], spec.white, spec.whiteSurf ?? SURF.eye, [0, 0, (spec.slant ?? 0) * sx], 'mid');
     // Iris and pupil, shifted by the gaze.
-    const gx = f.gazeX * r * 0.32;
+    // Slight convergence keeps the gaze centred even on wide-set eyes.
+    const gx = (f.gazeX * 0.28 - sx * 0.075) * r;
     const gy = f.gazeY * r * 0.32 * oy;
     if (spec.iris) {
       p.e([ex + gx * 0.8, ey - r * 0.02 * oy + gy * 0.8, ez + r * 0.5 * kz * wide], [r * 0.62 * wide, r * 0.7 * wide * oy, r * 0.35 * kz], spec.iris, SURF.eye, [0, 0, 0], 'mid');
     }
-    p.e([ex + gx, ey - r * 0.03 * oy + gy, ez + r * 0.6 * kz * wide], [Math.max(TINY, r * darkK * slit * wide), Math.max(TINY, r * darkK * 1.2 * wide * oy), r * 0.3 * kz], spec.pupil, SURF.eye, [0, 0, 0], 'mid');
+    p.e([ex + gx, ey - r * 0.03 * oy + gy, ez + r * 0.64 * kz * wide], [Math.max(TINY, r * darkK * slit * wide), Math.max(TINY, r * darkK * 1.2 * wide * oy), r * 0.3 * kz], spec.pupil, SURF.eye, [0, 0, 0], 'mid');
     // Little white sparkle: it makes the eyes look alive.
-    p.e([ex - sx * r * 0.08 + gx * 0.6, ey + r * 0.32 * oy, ez + r * 0.8 * kz * wide], [r * 0.2, r * 0.22 * oy, r * 0.12 * kz], '#ffffff', SURF.glow, [0, 0, 0], 'low');
+    p.e([ex - r * 0.17 + gx * 0.9, ey + r * 0.24 * oy + gy, ez + r * 0.9 * kz * wide], [r * 0.2, r * 0.22 * oy, r * 0.12 * kz], '#ffffff', SURF.glow, [0, 0, 0], 'low');
 
     // Eyelid: a skin-coloured cap that slides down over the eye (hidden at lid = 0).
     const cover = f.lid;
@@ -163,16 +164,16 @@ export function addFace(p: Piece, spec: FaceSpec, f: FacePose): void {
     );
 
     // Eyebrow: a thin tube from the inner to the outer end, lying on the head surface.
-    const thick = brow.thick ?? 0.17;
-    const bw = r * 1.15;
-    const lift = (r * 0.5 + f.brow * r * 0.5 * (brow.liftK ?? 1)) + f.browAsym * sx * r * 0.5;
+    const thick = brow.thick ?? 0.135;
+    const bw = r * 0.81;
+    const lift = (r * 0.25 + f.brow * r * 0.5 * (brow.liftK ?? 1)) + f.browAsym * sx * r * 0.5;
     const by = Math.min(brow.maxY, ey + r * 1.12 + lift);
     const tilt = f.browTilt;
     const pts: V3[] = [];
     for (let i = 0; i < 3; i++) {
       const t = i / 2; // 0 inner, 1 outer
       const x = ex - sx * bw * (1 - 2 * t);
-      const y = by - tilt * bw * (0.5 - t * 0.85) * 0.6 + Math.sin(Math.PI * t) * r * 0.12;
+      const y = by - tilt * bw * (0.5 - t * 0.85) * 0.6 + Math.sin(Math.PI * t) * r * 0.19;
       pts.push([x, y, brow.surfZ(x, y) + r * thick * 0.3]);
     }
     p.line(pts, Math.max(0.006, r * thick), brow.color, brow.surf ?? SURF.matte);

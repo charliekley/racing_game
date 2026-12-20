@@ -4,12 +4,14 @@ A browser-based, 4-player split-screen kart racer. The **laptop/TV runs the game
 in a browser, and **each player's phone becomes a tilt steering wheel** through a
 web page. There's no app to install. All names, art and sounds are original.
 
-> **Status: Milestone 6 of 7.** Item boxes and eight items are in (see "Items"). Drifting with blue/orange mini-turbos, ramp
+> **Circuit update** · [Course changes and playtest results](docs/ARCADE.md)
+>
+> Ten items are available. Drifting with blue/orange mini-turbos, ramp
 > tricks, a water jump and a respawn drone are in. Phones connect with a room code + QR code and
 > act as tilt steering wheels. 1–4 players race in **split-screen** (full /
 > top-bottom / quadrants, with a track map in the spare quadrant for 3 players),
 > each with their own chase camera and HUD. 3-2-1-GO countdown with a rocket
-> start, 3 laps on one of eight tracks and results. Computer drivers fill the grid up to 4, 8 or 12 karts. Audio and polish arrive in M7.
+> start, 3 laps on one of nine tracks and results. Computer drivers fill the grid up to 4, 8 or 12 karts. See docs/MIDWAY.md for the new course, solo build and soundtrack.
 
 * [Architecture & folder structure](docs/ARCHITECTURE.md)
 * Tech: TypeScript, Vite, Three.js (from M2), PeerJS (WebRTC), Vitest
@@ -156,7 +158,7 @@ serves the files.
 
 You can slide your thumb between GAS and BRAKE without lifting it.
 
-**Items:** drive through the rainbow **item boxes** (rows of four across the road; they come back
+**Items:** drive through the blue **item boxes** (rows of four across the road; they come back
 5 s later). A roulette spins for about 1.6 s on the phone and the TV, then you
 get an item. **The further back you are, the better your items** (leaders mostly
 get Peels, Decoys and Ricochets and never the strongest ones; the odds are a 12-place table in `src/sim/items/odds.ts`). You can only hold one
@@ -327,7 +329,7 @@ rocks, houses and the distant mountains (see `biomeFor` in
   tables (leader and last place) that every position interpolates between. Save the file and the dev server reloads.
 * **Race rules:** countdown length, rocket-start window, finish grace period in
   [`src/sim/race.ts`](src/sim/race.ts).
-* **Tracks:** [`src/track/tracks/`](src/track/tracks/) (Ember Peaks, Dockside Loop, Cloud Garden, Switchback Summit, Autumn Speedway, Mushroom Valley, Rainbow Route (a glowing ribbon road in space: `?track=6`), Palm Plaza (a two-storey shopping mall with switching escalators, a gallery-or-atrium split with a ledge jump, a spiral ramp and a parking deck with traffic: `?track=7`);
+* **Tracks:** [`src/track/tracks/`](src/track/tracks/) (Ember Peaks, Dockside Loop, Cloud Garden, Switchback Summit, Autumn Speedway, Mushroom Valley, Rainbow Route (a glowing ribbon road in space: `?track=6`), Palm Plaza (a two-storey shopping mall with switching escalators, a gallery-or-atrium split with a ledge jump, a spiral ramp and a parking deck with traffic: `?track=7`), Midnight Midway (neon fairground, `?track=8`);
   files starting with `_` are dev-only test tracks, see [`docs/TRACKS.md`](docs/TRACKS.md)).
   A track is a list of control points plus walls, ramps and boost pads placed
   "between point 10 and 11" style. To add one, copy that file, change the
@@ -343,7 +345,7 @@ rocks, houses and the distant mountains (see `biomeFor` in
    `ricochet`, `seeker`, `jumble`, `storm`, `rocket`, `random`). Everyone has an endless supply of that item
    so you can try it without hunting boxes. The icon shows in the box at the top
    of each player's view. Use **E** (the keyboard player's ITEM key).
-2. **Boxes:** in a normal race (`/host/?drive=2`), look for rows of three rainbow
+2. **Boxes:** in a normal race (`/host/?drive=2`), look for rows of four blue
    "?" cubes on the road. Drive into one: the item box icon spins through the
    items for ~1.6 s and then shows your item. The cube vanishes and comes back
    after 5 s. Driving through a box while holding an item does nothing.

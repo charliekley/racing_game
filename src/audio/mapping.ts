@@ -228,6 +228,9 @@ export interface KartAudioState {
   speed: number;
   boosting: boolean;
   grounded: boolean;
+  offroad?: boolean;
+  /** Signed yaw rate, rad/s. */
+  turn?: number;
   /** 0 = not drifting, 1 = drifting (no sparks), 2 = blue, 3 = orange. */
   drift: number;
   /** In a cannon, being carried back after a fall, or otherwise silent. */
