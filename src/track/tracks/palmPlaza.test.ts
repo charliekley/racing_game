@@ -1,7 +1,7 @@
 /**
  * Palm Plaza: the layout (two escalator pairs, the atrium split with its ledge drop, the spiral), nothing clipping a road
- * (walls, slabs, solid props), the escalators (timetable, belt effect, guide mascot), the deck traffic (cars along the
- * road on one half, hit = flip), the garden (grass, fountain boxes), and the bots (lane and level choice, car dodging,
+ * (walls, slabs, solid props), the escalators (timetable, belt effect, guide mascot), the deck traffic (crosswise
+ * shuttles, hit = flip), the garden (grass, fountain boxes), and the bots (lane and level choice, car dodging,
  * finishing).
  */
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { autopilot } from '../../sim/autopilot';
 import { BotPack, DIFFICULTIES, type Difficulty } from '../../sim/bots';
 import { botLoadoutFor } from '../../sim/classes';
 import { KART, SIM_DT } from '../../sim/config';
-import { Car, CAR_LENGTH, GATE, SWING } from '../../sim/hazards/car';
+import { Car, CAR_LENGTH, SWING } from '../../sim/hazards/car';
 import { Escalator, ESCALATOR_SCHEDULE, ESCALATOR_SPEED } from '../../sim/hazards/escalator';
 import { createKart, stepKart } from '../../sim/kart';
 import { collideWalls } from '../../sim/collision';
@@ -120,14 +120,14 @@ describe('Palm Plaza layout', () => {
     for (const bx of floating) expect(bx.y - track.pointAt(bx.s).y).toBeGreaterThan(1.5);
   });
 
-  it('the spiral climbs a whole floor going round more than 300 degrees', () => {
+  it('the spiral climbs a whole floor going round a sweeping hairpin', () => {
     const mall = palmPlaza.scenery.mall!;
     const s0 = track.sAt(mall.spiral!.from);
     const s1 = track.sAt(mall.spiral!.to);
     expect(track.pointAt(s1).y - track.pointAt(s0).y).toBeGreaterThan(UPPER - 1.5);
     let turn = 0;
     for (let s = s0; s < s1; s += track.spacing) turn += Math.abs(track.samples[track.pointAt(s).index].curvature) * track.spacing;
-    expect((turn * 180) / Math.PI).toBeGreaterThan(300);
+    expect((turn * 180) / Math.PI).toBeGreaterThan(115);
   });
 });
 
@@ -137,6 +137,34 @@ describe('nothing clips a road', () => {
   const outer = (p: TrackSample) => p.width / 2 + palmPlaza.offroadWidth;
   const lines = [track.samples, ...track.branches.map((b) => b.samples)];
   const roads = allRoadSamples(track);
+
+  it('no inner guard rail cuts across another drivable ribbon at a split or merge', () => {
+    for (const line of lines) for (const p of line) for (const side of [-1, 1]) {
+      if (!(side < 0 ? p.wallLeft : p.wallRight)) continue;
+      const x = p.x + side * p.rx * outer(p);
+      const z = p.z + side * p.rz * outer(p);
+      for (const other of lines) if (other !== line) {
+        const crossing = other.some(q => Math.abs(p.y - q.y) < 3 &&
+          (q.x - x) ** 2 + (q.z - z) ** 2 < (q.width / 2 + .5) ** 2);
+        expect(crossing, `rail at ${x},${z}`).toBe(false);
+      }
+    }
+  });
+
+  it('both edges of every approach can merge onto the main road without wall corrections', () => {
+    for (const b of track.branches) for (const d of [-5, 0, 5]) {
+      const k = createKart(0, 0, 0, 0);
+      k.trackIndex = b.route * ROUTE_STRIDE + b.samples.length - 36;
+      for (const p of [...b.samples.slice(-36), ...track.samples.slice(b.toIdx, b.toIdx + 12)]) {
+        const x = p.x + d * p.rx, z = p.z + d * p.rz;
+        k.pos = { x, y: p.y, z };
+        k.trackIndex = track.project(x, z, k.trackIndex).index;
+        collideWalls(k, track);
+        expect(Math.hypot(k.pos.x - x, k.pos.z - z)).toBeLessThan(.01);
+      }
+      expect(track.onRoute(k)).toBe(0);
+    }
+  });
 
   it('every road passes through the building only at an opening tall enough, never along a wall', () => {
     for (const [li, ss] of lines.entries()) {
@@ -325,38 +353,39 @@ describe('deck traffic', () => {
   const cars = palmPlaza.hazards!.map((h, i) => [h, i] as const).filter(([h]) => h.kind === 'car').map(([h, i]) => new Car(i, h as CarDef, track));
   const hw = palmPlaza.width / 2;
 
-  it('cars drive along the road on one half of it (pure function of the clock), hidden in the garages in between', () => {
-    expect(cars.length).toBeGreaterThanOrEqual(2);
-    expect(cars.some((c) => c.dir > 0) && cars.some((c) => c.dir < 0)).toBe(true);
-    expect(cars.some((c) => new Set(c.sides).size > 1)).toBe(true); // one changes sides
+  it('keeps four crosswise cars on the road, signalling before every reversal', () => {
+    expect(cars.length).toBe(4);
     for (const c of cars) {
-      for (const t of [0.4, 3.3, 8.8]) {
-        expect(c.pose(t).phase).toBe(c.pose(t + c.period * 3).phase);
-        expect(c.cars(t)[0].lat).toBeCloseTo(c.cars(t + c.period * 3)[0].lat, 6);
+      let parked = 0;
+      for (let i = 0; i < 240; i++) {
+        const t = c.period * i / 240;
+        const [car] = c.cars(t);
+        expect(car.visible).toBe(true);
+        expect(car.s).toBe(c.s);
+        expect(Math.abs(car.lat) + CAR_LENGTH / 2).toBeLessThan(hw);
+        expect(c.cars(t + c.period)[0].lat).toBeCloseTo(car.lat, 6);
+        expect(c.cars(t + c.period / 2)[0].lat).toBeCloseTo(-car.lat, 6);
+        if (car.velocity === 0) parked++;
+        else expect(car.blink).toBe(Math.sign(car.velocity));
+        if (!car.velocity && c.cars(t + 1)[0].velocity) expect(car.blink).not.toBe(0);
       }
-      let seen = 0;
-      let hidden = 0;
-      let onHalf = 0;
-      let blinked = 0;
-      for (let t = 0; t < c.period * 2; t += 0.05) {
-        for (const car of c.cars(t)) {
-          if (!car.visible) {
-            hidden++;
-            continue;
-          }
-          if (car.blink !== 0) blinked++;
-          const into = c.dir > 0 ? track.deltaS(c.s0, car.s) : track.deltaS(car.s, c.s1);
-          if (into < GATE || into > c.length - GATE) continue; // coming out of / going into a gate
-          seen++;
-          // On the road, and on one half of it (except for the SWING metres where it changes sides).
-          expect(Math.abs(car.lat)).toBeLessThan(hw - 1);
-          if (Math.abs(car.lat) > 2.5) onHalf++;
-        }
+      expect(parked / 240).toBeCloseTo(1 - 2 * SWING / c.period, 1);
+    }
+  });
+
+  it('requires weaving at racing speed and leaves a kart-wide exit during each crossing', () => {
+    for (const c of cars) {
+      const t = (c.s - cars[0].s) / 28 + 1;
+      const [car] = c.cars(t);
+      expect(Math.sign(car.lat)).toBe(cars.indexOf(c) % 2 ? -1 : 1);
+      for (const d of [0, -Math.sign(car.lat) * 4]) {
+        const p = track.pointAt(c.s, d);
+        expect(c.affect(createKart(p.x, p.z, 0, car.y), t, SIM_DT, KART)).toBe(d ? null : 'hit');
       }
-      expect(seen > 0 && hidden > 0).toBe(true);
-      expect(onHalf / seen).toBeGreaterThan(0.65);
-      if (new Set(c.sides).size > 1) expect(blinked).toBeGreaterThan(0);
-      expect(SWING).toBeLessThan(c.length / c.sides.length);
+      for (let j = 0; j < 100; j++) {
+        const [pose] = c.cars(j * c.period / 100);
+        expect(hw + Math.abs(pose.lat) - CAR_LENGTH / 2).toBeGreaterThan(2 * KART.radius);
+      }
     }
   });
 
@@ -369,8 +398,7 @@ describe('deck traffic', () => {
 
   it('a kart that hits a car is flipped (spin-out and a hop); a Nova kart drives through; bots see it coming', () => {
     const c = cars[0];
-    let t = 0;
-    while (!c.cars(t)[0].visible || Math.abs(c.cars(t)[0].lat) > 5 || Math.abs(c.cars(t)[0].lat) < 3.5) t += 0.01;
+    const t = 0;
     const car = c.cars(t)[0];
     const k = createKart(car.x + car.fz * 0.5, car.z - car.fx * 0.5, 0, car.y);
     k.trackIndex = track.project(k.pos.x, k.pos.z).index;

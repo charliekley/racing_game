@@ -6,7 +6,7 @@
  *   - the BUILDING SHELL (mallShell.ts): walls along the building's footprint (with gates where the roads pass through, see
  *     track/mallPlan.ts), a glass skylight roof with sunbeams.
  *   - FLOORS: a polished terracotta/cream tile floor for the ground floor and the garden, the upper-floor slab (as far as the
- *     plan lets it reach: never over a road on another level), the spiral's helical slab round its sculpture column, the lower
+ *     plan lets it reach: never over a road on another level), the climbing switchback round its sculpture column, the lower
  *     route's raised start and ledge, the deck ramp, and the parking deck (asphalt with bays). (The terrain mesh is not drawn
  *     on this track: these floors replace it.)
  *   - the DECK LANES (the second escalator lanes and the lower route: `deck` branches): tiled road ribbons with glass rails.
@@ -16,7 +16,7 @@
  *   - PALMS in round planters (pinnate fronds; from the scenery plan, solid), FLOWER PLANTERS, festive STRING LIGHTS on wires.
  *   - the GARDEN: lawns with stone edging and hedges, flower beds, grass patches on the road, the FOUNTAIN (a round water
  *     surface in a rim, two tiered stone fountains with jets and a spray of droplets).
- *   - the PARKING DECK: bays, parapets, hedges, lamp posts, garage gates with roll-up doors and "P" signs, parked cars of three
+ *   - the PARKING DECK: bays, parapets, hedges, lamp posts, striped crossing bays, parked cars of three
  *     body shapes, the city behind.
  *
  * Cost: about 40 draw calls (instancing for palms, columns, cars, lamps, bulbs, planters; static ribbons merged per material).
@@ -346,6 +346,15 @@ export function carLightGeometry(): THREE.BufferGeometry {
     parts.push(boxPart(sx * 0.62, 0.74, 2.21, 0.4, 0.16, 0.05, new THREE.Color(3.2, 3, 2.2), 0, 1));
     parts.push(boxPart(sx * 0.62, 0.74, -2.21, 0.4, 0.14, 0.05, new THREE.Color(2.8, 0.25, 0.2), 0, 1));
   }
+  // The hazard cars carry a contrasting checker belt. Keep these in
+  // the lamp batch so the instance paint colour never tints the white.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 10; i++) for (let row = 0; row < 2; row++) {
+      const color = new THREE.Color((i + row) % 2 ? '#131d38' : '#fff9ce');
+      parts.push(boxPart(side * .987, .55 + row * .17, (i - 4.5) * .17, .02, .17, .17, color, 0, 1));
+    }
+    parts.push(boxPart(side * .993, .92, -.5, .045, .065, .26, new THREE.Color('#f6e9b1'), 0, 1));
+  }
   return merge(parts);
 }
 
@@ -376,6 +385,16 @@ export function carGeometry(shape = 0, wheels = true): THREE.BufferGeometry {
     parts.push(boxPart(0, 1.5, -0.3, 1.8, 0.58, 2.9, glass, 0, 0.95));
     parts.push(boxPart(0, 1.82, -0.3, 1.7, 0.06, 2.7, white, 0, 1));
     for (const sx of [-1, 1]) parts.push(boxPart(sx * 0.7, 1.9, -0.3, 0.06, 0.06, 2.4, dark, 0, 1));
+  }
+  if (!wheels) {
+    const base = [.9, .85, 1.2][shape];
+    const height = [.55, .49, .64][shape];
+    for (const side of [-1, 1]) {
+      const edge = side * [.84, .83, .91][shape];
+      parts.push(boxPart(edge, base + height / 2, -.32, .08, height, .12, white));
+      parts.push(boxPart(edge, base + .07, .78, .37, .14, .2, dark));
+      parts.push(boxPart(side * .979, .42, 0, .05, .1, 3.95, dark));
+    }
   }
   // Bumpers, grille (the moving cars add glowing lamps, see carLightGeometry; there are many parked cars, so no more detail).
   parts.push(boxPart(0, 0.34, 2.2, 1.86, 0.2, 0.12, dark, 0, 1));
@@ -494,6 +513,7 @@ const SPRAY_T = 1.5;
 
 export class MallView {
   readonly group = new THREE.Group();
+  private readonly crown = new THREE.Group();
   private readonly water: THREE.Texture;
   /** The translucent jet columns (static: their tops are kept in userData for the spray). */
   private readonly jets: THREE.Mesh;
@@ -622,15 +642,12 @@ export class MallView {
       const lw = lowB.samples[0].width / 2 + def.offroadWidth + 0.6;
       if (raised.length > 2) {
         // Dress the raised run like the rest of the mall instead of a plain block: colourful tiled sides (ledgeTexture)
-        // and glass rails along both top edges, so it reads as a gallery walkway that ends in a jump.
+        // and carry its guard rails only as far as the collision walls.
         const ledgeMap = ledgeTexture();
         ledgeMap.repeat.set(3, 1); // (big tiles: the ribbon UVs span the whole run)
         const ledgeMat = new THREE.MeshStandardMaterial({ map: ledgeMap, roughness: 0.45, metalness: 0.05 });
         slab(raised, () => lw, () => lw, (p) => p.y, slabMat, -0.03, ledgeMat);
-        for (const side of [-1, 1]) {
-          addB(tools.ribbon(raised, false, (): Edge[] => [{ d: side * lw, h: 0 }, { d: side * lw, h: 1.05 }], 6), glassM);
-          addB(tools.ribbon(raised, false, (): Edge[] => [{ d: side * lw - 0.06, h: 1.05 }, { d: side * lw + 0.06, h: 1.05 }], 6), metalM);
-        }
+        // Rails are generated only from collision runs below.
         // The ledge's face: across the end of the raised part, from the ground to the lip (a stripe of hazard paint on top).
         const lip = raised[raised.length - 1];
         const face = new THREE.PlaneGeometry(2 * lw, lip.y).translate(0, lip.y / 2, 0).applyMatrix4(matrix(lip.x + lip.tx * 0.3, 0, lip.z + lip.tz * 0.3, 1, 1, 1, Math.atan2(lip.tx, lip.tz)));
@@ -647,7 +664,15 @@ export class MallView {
     for (const b of track.branches) {
       const bw = b.samples[0].width / 2;
       addB(tools.ribbon(b.samples, false, () => [{ d: -bw, h: 0.025 }, { d: bw, h: 0.025 }], 12), roadMat);
-      for (const side of [-1, 1]) addB(tools.ribbon(b.samples, false, () => (side < 0 ? [{ d: -bw - CURB_WIDTH, h: 0.03 }, { d: -bw, h: 0.03 }] : [{ d: bw, h: 0.03 }, { d: bw + CURB_WIDTH, h: 0.03 }]), 3), kerbMat);
+      // Keep the inner kerb out of the shared apron at each junction.
+      for (const side of [-1, 1]) {
+        for (const run of tools.runs(b.samples, p => side < 0 ? p.wallLeft : p.wallRight)) {
+          if (run.length < 2) continue;
+          addB(tools.ribbon(run, false, () => side < 0
+            ? [{ d: -bw - CURB_WIDTH, h: .03 }, { d: -bw, h: .03 }]
+            : [{ d: bw, h: .03 }, { d: bw + CURB_WIDTH, h: .03 }], 3), kerbMat);
+        }
+      }
       // Glass rails where the branch has walls (same look as the main road's, see trackView).
       const off = bw + def.offroadWidth;
       for (const side of [-1, 1]) {
@@ -663,14 +688,14 @@ export class MallView {
     const shell = buildShell({ track, group: this.group, plan: shellPlan, upper: mall.upper });
 
     const spiralPalms: [THREE.Matrix4][] = [];
-    // ---- The spiral's sculpture column: a tall tiled column in the middle of the helix, ringed by planters -------------
+    // ---- The spiral's sculpture column: a tall tiled column in the middle of the climb, ringed by planters -------------
     if (mall.spiral && spiralRuns.length) {
       const pts = spiralRuns.flat();
       let cx = 0;
       let cz = 0;
+      // Use the middle of the arc so the eased ends cannot skew the radius.
+      const r = 1 / pts[Math.floor(pts.length / 2)].curvature;
       for (const p of pts) {
-        // Centre of curvature of each sample (the helix is a circle arc): r = 1 / curvature, towards the inside.
-        const r = 1 / (p.curvature || 1e-6);
         cx += p.x + p.rx * r;
         cz += p.z + p.rz * r;
       }
@@ -678,6 +703,20 @@ export class MallView {
       cz /= pts.length;
       const colMat = new THREE.MeshStandardMaterial({ color: '#1fb6a6', roughness: 0.25, metalness: 0.35 });
       add(new THREE.CylinderGeometry(3.2, 3.6, roofY, 24, 1).translate(cx, roofY / 2, cz), colMat, true);
+      // Two staggered whorls of folded petals orbit the column. The whole
+      // installation stays inside the planter island, well off the ribbon.
+      this.crown.position.set(cx, 15.5, cz);
+      const petals: THREE.BufferGeometry[] = [];
+      for (let j = 0; j < 18; j++) {
+        const upper = j % 2 === 0;
+        const petal = new THREE.OctahedronGeometry(1);
+        petal.scale(6.8, .85, 2.45).rotateZ(upper ? .48 : -.27)
+          .translate(9.1, upper ? 2.4 : -1.8, 0).rotateY(j * Math.PI / 9);
+        const tint = new THREE.Color(upper ? '#ffaf28' : '#ff446e');
+        petals.push(paint(petal.deleteAttribute('uv'), () => tint));
+      }
+      this.crown.add(new THREE.Mesh(merge(petals), new THREE.MeshStandardMaterial({vertexColors: true, roughness: .33})));
+      this.group.add(this.crown);
       // Gold rings up the column and a round planter of palms at its foot.
       const rings: THREE.BufferGeometry[] = [];
       for (let y = 3; y < roofY; y += 5.5) rings.push(new THREE.TorusGeometry(3.45, 0.18, 6, 32).rotateX(Math.PI / 2).translate(cx, y, cz));
@@ -689,7 +728,7 @@ export class MallView {
         list.push([matrix(cx + Math.cos(a) * 6.5, 0.9, cz + Math.sin(a) * 6.5, 1.1, 1.1, 1.1, a)]);
       }
       spiralPalms.push(...list);
-      // Slim pillars under the helix's outer edge, where nothing passes below.
+      // Slim pillars under the climb's outer edge, where nothing passes below.
       const pillars: THREE.BufferGeometry[] = [];
       pts.forEach((p, i) => {
         if (i % 12 !== 6 || p.y < 3) return;
@@ -703,7 +742,7 @@ export class MallView {
       if (pillars.length) add(mergeGeometries(pillars)!, new THREE.MeshStandardMaterial({ color: '#f5f3ee', roughness: 0.4 }), true);
     }
 
-    // ---- Parking deck: asphalt with bays on a slab (walls to the ground), parked cars, lamps, garage gates -------------
+    // ---- Parking deck: asphalt with bays on a slab (walls to the ground), parked cars, lamps, crossing stripes -------------
     const lotMat = new THREE.MeshStandardMaterial({ map: lotTexture(), roughness: 0.9 });
     const hedgeMat = new THREE.MeshStandardMaterial({ map: hedgeTexture(), roughness: 1, side: THREE.DoubleSide });
     const curbMat = new THREE.MeshStandardMaterial({ color: '#d8d4ca', roughness: 0.6 });
@@ -727,38 +766,133 @@ export class MallView {
       const lampGeo = merge([paint(new THREE.CylinderGeometry(0.12, 0.16, 7, 6).deleteAttribute('uv').translate(0, 3.5, 0), () => _c.set('#7d8590')), boxPart(0, 7.05, 0.6, 0.5, 0.18, 1.5, new THREE.Color('#7d8590')), boxPart(0, 6.94, 0.9, 0.4, 0.04, 0.7, new THREE.Color(3, 2.9, 2.4), 0, 1)]);
       instances(lampGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.4 }), mp.lamps.map((l) => [matrix(l.x, l.y, l.z, 1, 1, 1, l.rotationY + Math.PI / 2)]));
     }
-    if (mp.garages.length) {
-      const parts: THREE.BufferGeometry[] = [];
-      const hazard = [new THREE.Color('#f2c230'), new THREE.Color('#25262b')];
-      for (const gar of mp.garages) {
-        const m = matrix(gar.x, gar.y, gar.z, 1, 1, 1, gar.rotationY);
-        const gp: THREE.BufferGeometry[] = [
-          // local x = along the car lane (away from / toward the road), local z = along the road
-          boxPart(0, gar.h / 2, 0, gar.d, gar.h, gar.w, new THREE.Color('#e6dfcf')),
-          boxPart(0, gar.h + 0.25, 0, gar.d + 0.6, 0.5, gar.w + 0.6, new THREE.Color('#1fb6a6')),
-          // The dark opening on both lane ends (the cars drive in and out here).
-          boxPart(0, 1.3, 0, gar.d + 0.04, 2.6, 3.2, new THREE.Color('#15181c'), 0, 1),
-        ];
-        for (const fx of [-1, 1]) {
-          const x = fx * (gar.d / 2 + 0.05);
-          // A roll-up shutter pulled up at the top of the opening (ribbed), a frame, hazard stripes on both sides.
-          gp.push(boxPart(x, 2.4, 0, 0.12, 0.45, 3.3, new THREE.Color('#9aa3ad'), 0, 1));
-          for (let k = 0; k < 3; k++) gp.push(boxPart(x + fx * 0.02, 2.56 - k * 0.15, 0, 0.06, 0.05, 3.3, new THREE.Color('#6f7882'), 0, 1));
-          for (const sz of [-1, 1]) {
-            gp.push(boxPart(x, 1.3, sz * 1.72, 0.14, 2.7, 0.16, new THREE.Color('#d9d4c7'), 0, 1));
-            for (let k = 0; k < 6; k++) gp.push(boxPart(x + fx * 0.03, 0.2 + k * 0.45, sz * 1.9, 0.1, 0.45, 0.3, hazard[k % 2], 0, 1));
-          }
-          // The glowing "P" sign above the opening.
-          glowParts.push(boxPart(x + fx * 0.12, gar.h - 0.5, 0, 0.1, 1.3, 1.3, new THREE.Color(0.15, 0.45, 2.6), 0, 1).applyMatrix4(m));
-          glowParts.push(boxPart(x + fx * 0.2, gar.h - 0.5, -0.1, 0.06, 0.9, 0.18, new THREE.Color(2.5, 2.5, 2.5), 0, 1).applyMatrix4(m));
-          glowParts.push(boxPart(x + fx * 0.2, gar.h - 0.2, 0.1, 0.06, 0.2, 0.55, new THREE.Color(2.5, 2.5, 2.5), 0, 1).applyMatrix4(m));
-          glowParts.push(boxPart(x + fx * 0.2, gar.h - 0.62, 0.1, 0.06, 0.2, 0.55, new THREE.Color(2.5, 2.5, 2.5), 0, 1).applyMatrix4(m));
-        }
-        parts.push(merge(gp).applyMatrix4(m));
+    // Use the actual alternate lane for all the wayfinding. A driver on
+    // either route sees the same colour from the fork through the merge.
+    const coral = new THREE.Color('#ff6352');
+    const teal = new THREE.Color('#04dbbd');
+    const lemon = new THREE.Color('#ffcf37');
+    const ink = new THREE.Color('#17203e');
+    const white = new THREE.Color('#fff9de');
+    const accent = (p: TrackSample, d: number, h: number, z: number, w: number, height: number,
+                    depth: number, color: THREE.Color, tilt = 0) => {
+      const part = boxPart(0, 0, 0, w, height, depth, color, 0, 1);
+      part.rotateZ(tilt).applyMatrix4(matrix(p.x + p.rx * d + p.tx * z, p.y + h,
+        p.z + p.rz * d + p.tz * z, 1, 1, 1, p.heading));
+      glowParts.push(part);
+    };
+    const sample = (s: number) => S[track.pointAt(s).index];
+    if (lowB) {
+      const gate = sample(lowB.s0 - 4);
+      const [board, ctx] = canvas(1024, 144);
+      ctx.fillStyle = '#16213d';
+      ctx.fillRect(0, 0, board.width, board.height);
+      for (let i = 0; i < 2; i++) {
+        const x = i * 512;
+        ctx.fillStyle = i ? '#19e2c0' : '#ff8065';
+        ctx.fillRect(x + 9, 9, 494, 12);
+        ctx.font = '900 58px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(i ? 'GALLERY' : 'DROP', x + (i ? 210 : 300), 103);
+        ctx.fillStyle = '#ffffeb';
+        // Draw the arrows as paths so they survive missing symbol fonts.
+        ctx.save();
+        ctx.translate(x + (i ? 440 : 82), 78);
+        if (!i) ctx.rotate(-Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(-32, 0);
+        ctx.lineTo(0, -34);
+        ctx.lineTo(32, 0);
+        ctx.lineTo(11, 0);
+        ctx.lineTo(11, 34);
+        ctx.lineTo(-11, 34);
+        ctx.lineTo(-11, 0);
+        ctx.fill();
+        ctx.restore();
       }
-      add(merge(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), true);
+      const face = new THREE.PlaneGeometry(19, 2.7);
+      face.rotateY(Math.PI + gate.heading).translate(gate.x, gate.y + 7.2, gate.z);
+      add(face, new THREE.MeshBasicMaterial({ map: tex(board, false) }));
+      for (const side of [-1, 1]) accent(gate, side * 8, (roofY - gate.y + 8) / 2, 0, .12, roofY - gate.y - 8, .12, ink);
+
+      // Flush dotted lines converge before the fountain, leaving the
+      // overlapping centre of the Y unobstructed in both directions.
+      for (const b of track.branches) {
+        for (let j = 2; j < 28; j += 2) {
+          for (const k of [j, b.samples.length - 1 - j]) {
+            const p = b.samples[k];
+            const side = b === track.branches[1] ? 1 : -1;
+            accent(p, side * (p.width / 2 - .7), .084, 0, .42, .035, 2.3, coral);
+          }
+          for (const distance of [b.s0 + 2 * j, b.s1 - 2 * j]) {
+            const p = sample(distance);
+            accent(p, b === track.branches[1] ? -7.3 : 7.3, .084, 0, .42, .035, 2.3, teal);
+          }
+        }
+      }
     }
 
+    // Give the four parking crossings a distinct surface and striped
+    // stop lines. All paint stays flush with the roadway.
+    const asphalt = new THREE.MeshStandardMaterial({ color: '#374862', roughness: .82 });
+    const deckStart = track.sAt(mall.deck.from);
+    const deckEnd = track.sAt(mall.deck.to);
+    const roof = between(track, deckStart, deckEnd);
+    addB(tools.ribbon(roof, false, () => [{ d: -hw, h: .035 }, { d: hw, h: .035 }], 8), asphalt);
+    for (const h of def.hazards ?? []) {
+      if (h.kind !== 'car') continue;
+      const p = sample((track.sAt(h.from) + track.sAt(h.to)) / 2);
+      for (const side of [-1, 1]) {
+        accent(p, 0, .075, side * 2.6, 15.8, .035, .17, white);
+        accent(p, side * 7.7, .075, 0, .2, .035, 5.2, lemon);
+        for (let i = 0; i < 5; i++) accent(p, side * (3.5 + .9 * i), .078, -3.55, .44, .04, 1.25, lemon);
+      }
+    }
+
+    // Mark the lip on the approach and point both lines through the
+    // merge. Nothing projects above the road where the driver lands.
+    if (lowB) {
+      const lip = lowB.samples.reduce((a, p) => p.y > a.y ? p : a);
+      const end = lowB.samples.indexOf(lip);
+      for (let j = 0; j < 3; j++) {
+        const p = lowB.samples[end - 8 - 2 * j];
+        for (const side of [-1, 1]) {
+          const wing = boxPart(0, 0, 0, 3.6, .035, .64, j === 1 ? white : coral, 0, 1);
+          wing.rotateY(p.heading - side * .48)
+            .translate(p.x + p.rx * side * 1.54, p.y + .105, p.z + p.rz * side * 1.54);
+          glowParts.push(wing);
+        }
+      }
+    }
+
+    // A sequence of sunset arches frames the descent. The sides of the
+    // half circles land beyond the guard rails and the crown clears jumps.
+    for (let i = 0; i < 9; i++) {
+      const p = sample(deckEnd + 67 + i * 9);
+      const hoop = new THREE.TorusGeometry(12.3, .34, 7, 36, Math.PI);
+      hoop.rotateY(p.heading).translate(p.x, p.y - .2, p.z);
+      const color = coral.clone().lerp(lemon, i / 8);
+      glowParts.push(paint(hoop.deleteAttribute('uv'), () => color));
+      for (const side of [-1, 1]) {
+        accent(p, 12.3 * side, 0, 0, 1.3, 3, 1.3, ink);
+        accent(p, 12.3 * side, 1.5, 0, 1.4, .35, 1.4, color);
+      }
+    }
+
+    // Alternating chevrons follow the outside railing through the climbing
+    // switchback and both downhill bends. Their tips point into the corner.
+    const spiralStart = track.sAt(mall.spiral!.from);
+    for (const [from, to, side] of [[spiralStart, spiralStart + 89, 1], [spiralStart + 103, deckStart - 12, -1],
+                                  [deckEnd + 2, deckEnd + 58, 1], [deckEnd + 135, deckEnd + 191, 1]]) {
+      for (let s = from; s < to; s += 12) {
+        const p = sample(s);
+        const d = side * (outer + 2.1);
+        accent(p, d, 1.45, 0, .24, 3, .3, ink);
+        accent(p, d, 3, 0, 3.9, 2.9, .24, ink);
+        for (const x of [-.77, .77]) for (const sign of [-1, 1]) {
+          accent(p, d + x, 3 + sign * .52, -.16, 1.55, .46, .12, side > 0 ? lemon : teal, -sign * side * .83);
+        }
+      }
+    }
     // ---- Shops, columns, posters (indoors: the upper floor and the garden) ---------------------------
     const signs = signAtlas();
     const posters = posterAtlas();
@@ -1015,13 +1149,14 @@ export class MallView {
       this.group.add(m);
     }
 
-    // Everything that glows (HDR vertex colours, unlit): the garages' "P" signs.
+    // Everything that glows (HDR vertex colours, unlit): wayfinding, parking paint and sunset hoops.
     if (glowParts.length) add(merge(glowParts), new THREE.MeshBasicMaterial({ vertexColors: true }));
   }
 
   /** Animate the fountain: scrolling ripples and the spray (droplets thrown up from the tiers and falling back). */
   update(time: number): void {
     ENV_TIME.value = time;
+    this.crown.rotation.y = time * .32;
     this.water.offset.set(time * 0.03, time * 0.05);
     const tops: THREE.Vector3[] = this.jets.userData.tops;
     const pos = this.spray.geometry.getAttribute('position') as THREE.BufferAttribute;
