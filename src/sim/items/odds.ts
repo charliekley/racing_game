@@ -45,21 +45,27 @@ type Weights = Record<ItemPick, number>;
  *   - Dash (single) lives in the middle, Dash x3 grows through the back half and peaks around 8th-9th;
  *   - Jumble 4th-9th and the rare Hunter 4th-8th (never the leader);
  *   - Nova from 7th, Rocket from 8th rising toward last, Storm only 9th-12th rising toward last.
+ *
+ * Calmer races (playtest: "the matches are chaos"): the triple packs (Peel x3, Ricochet x3, Dash x3) are about
+ * 40-50% rarer than before, their share went to the single Peel / Ricochet / Dash (and Seeker / Nova at the back);
+ * the Storm (max 9%, was 14%) and the Hunter (max 4%, was 6%) are rarer too. On top of the table, ItemSystem keeps a
+ * field-wide cooldown: after somebody rolls (or fires) a Storm nobody can roll another for ITEMS.stormCooldown
+ * seconds, likewise the Hunter (ITEMS.hunterCooldown); see `rollPick`'s `banned`.
  */
 export const ITEM_TABLE: readonly (readonly number[])[] = [
   //  peel peel3 decoy rico rico3 seeker dash dash3 nova jumble hunter storm rocket
-  [30, 8, 22, 28, 4, 0, 8, 0, 0, 0, 0, 0, 0], //  1st: only defensive stuff
-  [22, 8, 18, 20, 8, 10, 12, 2, 0, 0, 0, 0, 0], //  2nd
-  [16, 8, 12, 18, 12, 16, 14, 4, 0, 0, 0, 0, 0], //  3rd
-  [10, 6, 8, 12, 14, 22, 16, 6, 0, 4, 2, 0, 0], //  4th: first Jumble and Hunter
-  [5, 3, 4, 7, 14, 24, 20, 12, 0, 8, 3, 0, 0], //  5th
-  [2, 1, 2, 3, 12, 25, 22, 18, 0, 10, 5, 0, 0], //  6th
-  [1, 0, 1, 1, 8, 20, 20, 27, 6, 10, 6, 0, 0], //  7th: Nova starts
-  [0, 0, 0, 0, 4, 12, 16, 34, 12, 10, 6, 0, 6], //  8th: Rocket starts
-  [0, 0, 0, 0, 1, 8, 10, 36, 19, 8, 2, 4, 12], //  9th: Storm starts, Dash x3 peaks
-  [0, 0, 0, 0, 0, 4, 6, 32, 24, 4, 0, 8, 22], // 10th
-  [0, 0, 0, 0, 0, 2, 3, 22, 27, 0, 0, 12, 34], // 11th
-  [0, 0, 0, 0, 0, 0, 0, 16, 28, 0, 0, 14, 42], // 12th: Rocket, Storm and Nova
+  [34, 4, 22, 30, 2, 0, 8, 0, 0, 0, 0, 0, 0], //  1st: only defensive stuff
+  [26, 4, 18, 24, 4, 10, 13, 1, 0, 0, 0, 0, 0], //  2nd
+  [20, 4, 12, 23, 7, 16, 16, 2, 0, 0, 0, 0, 0], //  3rd
+  [13, 3, 8, 18, 8, 23, 19, 3, 0, 4, 1, 0, 0], //  4th: first Jumble and Hunter
+  [6, 2, 4, 13, 8, 25, 25, 7, 0, 8, 2, 0, 0], //  5th
+  [2, 1, 2, 8, 7, 27, 29, 11, 0, 10, 3, 0, 0], //  6th
+  [1, 0, 1, 4, 5, 22, 31, 16, 6, 10, 4, 0, 0], //  7th: Nova starts, single Dash peaks
+  [0, 0, 0, 0, 2, 16, 26, 20, 16, 10, 4, 0, 6], //  8th: Rocket starts
+  [0, 0, 0, 0, 1, 10, 20, 22, 24, 8, 1, 2, 12], //  9th: Storm starts, Dash x3 peaks
+  [0, 0, 0, 0, 0, 6, 14, 20, 29, 4, 0, 5, 22], // 10th
+  [0, 0, 0, 0, 0, 4, 9, 14, 31, 0, 0, 8, 34], // 11th
+  [0, 0, 0, 0, 0, 0, 6, 10, 33, 0, 0, 9, 42], // 12th: Rocket, Nova and (rarer) Storm
 ];
 
 /** The picks that only make sense when somebody is ahead of you (a lone leader never gets them). */
@@ -87,9 +93,17 @@ export function itemWeights(position: number, racers: number): Weights {
   return out;
 }
 
-/** Choose an item. `rnd` returns a number in [0, 1) (Math.random, or a seeded generator). */
-export function rollPick(position: number, racers: number, rnd: () => number): ItemPick {
+/**
+ * Choose an item. `rnd` returns a number in [0, 1) (Math.random, or a seeded generator).
+ * `banned` picks are skipped (their share is spread over the rest); used for the Storm / Hunter cooldowns.
+ */
+export function rollPick(position: number, racers: number, rnd: () => number, banned?: ReadonlySet<ItemPick>): ItemPick {
   const w = itemWeights(position, racers);
+  if (banned?.size) {
+    for (const k of banned) w[k] = 0;
+    // Never ban everything (cannot happen with the real table, but stay safe): fall back to the unbanned weights.
+    if (ITEM_PICKS.reduce((a, k) => a + w[k], 0) <= 0) return rollPick(position, racers, rnd);
+  }
   const total = ITEM_PICKS.reduce((a, k) => a + w[k], 0);
   let r = rnd() * total;
   for (const k of ITEM_PICKS) {
@@ -106,8 +120,8 @@ export function pickToItem(pick: ItemPick): HeldItem {
   return { id: pick, count: 1 };
 }
 
-export function rollItem(position: number, racers: number, rnd: () => number): HeldItem {
-  return pickToItem(rollPick(position, racers, rnd));
+export function rollItem(position: number, racers: number, rnd: () => number, banned?: ReadonlySet<ItemPick>): HeldItem {
+  return pickToItem(rollPick(position, racers, rnd, banned));
 }
 
 /** Small fast seeded random generator (mulberry32): same seed -> same sequence. */

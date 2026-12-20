@@ -337,7 +337,7 @@ export const rainbowRoute: TrackDef = {
   boostPads,
   laps: 3,
   checkpoints: 11, // (even spacing, ~153 m: no checkpoint lies on a ramp, in a jump gap or within 50 m before one; the jump after the star tunnel respawns before the tunnel)
-  itemRowSpacing: 120,
+  itemRowSpacing: 240,
   scenery: { seed: 71, trees: 0, buildings: 0, rainbow: { seed: 7 } },
   theme: { grass: '#1b1650', offroad: '#2a2266', sky: '#0b0c3c', horizon: '#3d2a7c', mood: 'space' },
   // (Terrain only exists because the fork's branch needs it; the ground beside the ribbon is gone: see `cliffs`.)

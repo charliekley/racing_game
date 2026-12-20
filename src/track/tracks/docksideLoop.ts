@@ -181,7 +181,7 @@ export const docksideLoop: TrackDef = {
   offroadWidth: 9,
   bankPerCurvature: 5,
   maxBankDeg: 10,
-  itemRowSpacing: 165,
+  itemRowSpacing: 330,
   walls: [
     { from: 5.9, to: 7.6, side: 'both' }, // fence the flooded quay gap so nobody drives around it
     { from: 36, to: 74, side: 'both' }, // viaduct parapets (they stand at the deck edge)

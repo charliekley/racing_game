@@ -158,16 +158,16 @@ serves the files.
 
 You can slide your thumb between GAS and BRAKE without lifting it.
 
-**Items:** drive through the blue **item boxes** (rows of four across the road; they come back
+**Items:** drive through the blue **item boxes** (rows of four across the road, about one row every 250-350 m; they come back
 5 s later). A roulette spins for about 1.6 s on the phone and the TV, then you
 get an item. **The further back you are, the better your items** (leaders mostly
-get Peels, Decoys and Ricochets and never the strongest ones; the odds are a 12-place table in `src/sim/items/odds.ts`). You can only hold one
+get Peels, Decoys and Ricochets and never the strongest ones; the odds are a 12-place table in `src/sim/items/odds.ts`). The triple packs are uncommon, and after anybody gets a **Storm** nobody can get another for 28 s (a **Hunter**: 20 s). You can only hold one
 at a time. On the phone the item's icon appears in the **ITEM button** itself.
 
 | Item | What it does |
 |---|---|
 | **Dash** (single or pack of 3) | Instant speed boost. The pack gives three boosts, one per tap. |
-| **Peel x3** | Three peels in a line behind you. A tap drops one; hold ITEM to drag all three (each blocks one shot), release to drop the nearest. |
+| **Peel x3** | Three peels in a tight bunch right behind you. A tap drops one; hold ITEM to drag the bunch, release to drop the nearest. A dragged bunch blocks **one** shot, then breaks apart and the other peels are left on the road. |
 | **Decoy** | A fake item box, **tinted red**. Tap to drop it behind you, or hold ITEM to drag it as a shield; whoever touches it spins out like on a Peel. Mostly for front-runners. |
 | **Ricochet x3** | Three **green** ricochets orbit your kart: each one blocks a hit (shots, peels, decoys), or fire them one at a time. |
 | **Hunter** | A spiky, winged violet orb that flies along the road **past everybody** to the **current leader**, drops on it and **explodes**: every kart within ~7 m spins out, the leader is also thrown into the air and spins longer. Nova and Rocket are immune. **Rare, only from mid-pack back, never for the leader.** |

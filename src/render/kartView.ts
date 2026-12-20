@@ -366,7 +366,11 @@ export class KartView {
       }
       const pl = this.peels[i];
       pl.visible = i < peel;
-      if (pl.visible) pl.position.set(0, 0.05, -ITEMS.trailDistance - i * ITEMS.tripleTrailGap);
+      if (pl.visible) {
+        // The tight Peel x3 cluster, the same spots as the dragged pack in the sim (model space: +z forward, +x left).
+        const spot = ITEMS.peelPackSpots[i];
+        pl.position.set(-spot.side, 0.05, -ITEMS.trailDistance - spot.back);
+      }
     }
   }
 

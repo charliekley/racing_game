@@ -149,7 +149,7 @@ export const switchbackSummit: TrackDef = {
   offroadWidth: 8,
   bankPerCurvature: 5,
   maxBankDeg: 10,
-  itemRowSpacing: 160,
+  itemRowSpacing: 320,
   walls: [
     // Barriers on the outside of the three hairpins.
     { from: 8.4, to: 13.6, side: 'outer' },

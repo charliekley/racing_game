@@ -123,13 +123,13 @@ describe('triple packs', () => {
     expect(sim.items.entityList.filter((e) => e.kind === 'ricochet').length).toBe(1);
   });
 
-  it('Peel x3: a tap drops one; holding drags the rest in a line, releasing drops the nearest', () => {
+  it('Peel x3: a tap drops one; holding drags the rest in a cluster, releasing drops the nearest', () => {
     const sim = setup([kartAt(300), kartAt(200)]);
     sim.give(0, { id: 'slick', count: 3, pack: true });
     sim.press(0);
     expect(sim.items.states.get(0)!.held?.count).toBe(2);
     expect(sim.items.entityList.filter((e) => e.kind === 'slick' && !e.trailing).length).toBe(1);
-    // Hold: both remaining peels trail behind, one further back than the other.
+    // Hold: both remaining peels trail behind, each in its own spot of the cluster.
     sim.inputs.set(0, ITEM_DOWN);
     sim.tick(Math.ceil((ITEMS.tapSeconds + 0.1) / SIM_DT));
     const trailing = sim.items.entityList.filter((e) => e.kind === 'slick' && e.trailing);

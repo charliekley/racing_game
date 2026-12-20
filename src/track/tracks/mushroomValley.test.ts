@@ -126,13 +126,16 @@ describe('Mushroom Valley', () => {
     expect(main.time).toBeLessThan(72);
   }, 60_000);
 
-  it('has item box rows before and after every crossing', () => {
+  // Half as many rows since the "too many item boxes" playtest (6 instead of 12): every crossing still has a row
+  // shortly after the landing (within 170 m) and one on the way to it (within 250 m; two chasms back to back share it).
+  it('has an item box row shortly after every crossing and one on the way to it', () => {
     for (const g of track.gaps.filter((x) => x.kind === 'void')) {
-      const before = track.itemBoxes.some((b) => track.deltaS(b.s, g.s0) > 0 && track.deltaS(b.s, g.s0) < 170);
+      const before = track.itemBoxes.some((b) => track.deltaS(b.s, g.s0) > 0 && track.deltaS(b.s, g.s0) < 250);
       const after = track.itemBoxes.some((b) => track.deltaS(g.s1, b.s) > 0 && track.deltaS(g.s1, b.s) < 170);
       expect(before, `a row before the chasm at s=${g.s0.toFixed(0)}`).toBe(true);
       expect(after, `a row after the chasm at s=${g.s0.toFixed(0)}`).toBe(true);
     }
+    expect(new Set(track.itemBoxes.map((b) => b.s)).size).toBe(6);
   });
 });
 

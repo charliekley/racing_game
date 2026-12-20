@@ -357,7 +357,7 @@ export interface TrackDef {
   /** Chasms in the MAIN road: no ground from `at` for `length` metres (like a ramp's void gap, but without the ramp). */
   chasms?: { at: number; length: number }[];
   shortcuts?: ShortcutDef[];
-  /** Metres between rows of item boxes (default ITEMS.rowSpacing). Mushroom Valley uses a shorter spacing so every crossing has a row on both sides. */
+  /** Metres between rows of item boxes (default ITEMS.rowSpacing). Most tracks set their own (about twice their old value since the "too many item boxes" playtest); Mushroom Valley's puts a row shortly after every crossing. */
   itemRowSpacing?: number;
   /**
    * Holds the computer drivers back on a track whose road never makes them brake (Rainbow Route: wide, gentle bends and no

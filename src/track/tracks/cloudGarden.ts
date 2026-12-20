@@ -136,7 +136,7 @@ export const cloudGarden: TrackDef = {
   offroadWidth: 6,
   bankPerCurvature: 4,
   maxBankDeg: 10,
-  itemRowSpacing: 170,
+  itemRowSpacing: 340,
   walls: [
     // Fence both sides of the chasm run so nobody drives around the gap.
     { from: 36.3, to: 37.7, side: 'both' },

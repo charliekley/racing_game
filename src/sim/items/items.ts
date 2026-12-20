@@ -25,7 +25,7 @@ import type { Colliders } from '../colliders';
 import type { Ground } from '../ground';
 import type { Track } from '../track';
 import { angleDiff, railAim, steerToward } from './rail';
-import { rollItem } from './odds';
+import { rollItem, type ItemPick } from './odds';
 import { ROULETTE_SECONDS, type HeldItem, type ItemBox, type ItemEntity, type ItemId } from './types';
 
 export type HitSource = 'slick' | 'ricochet' | 'seeker' | 'decoy' | 'hunter' | 'nova' | 'rocket' | 'storm';
@@ -107,6 +107,12 @@ export class ItemSystem {
   /** Karts that are rockets right now, with the seconds they have left. */
   private readonly rockets = new Map<number, { time: number; flown: number; startRank: number; endIn: number | null }>();
   private shoves: Shove[] = [];
+  /**
+   * Field-wide cooldowns (s left): while > 0 nobody can roll a Storm / a Hunter. Set when one is rolled and again
+   * when one is fired (ITEMS.stormCooldown / hunterCooldown), so lightning cannot come back to back.
+   */
+  stormCooldown = 0;
+  hunterCooldown = 0;
   /** Solid scenery that destroys shots (null = shots fly through everything, as before). */
   private colliders: Colliders | null = null;
 
@@ -175,6 +181,9 @@ export class ItemSystem {
       if (rk && finished.has(slot)) this.endRocket(slot, rk, events);
     }
 
+    this.stormCooldown = Math.max(0, this.stormCooldown - dt);
+    this.hunterCooldown = Math.max(0, this.hunterCooldown - dt);
+
     // --- Boxes: respawn timers and pick-ups -----------------------------------------
     for (const box of this.boxes) {
       if (!box.active) {
@@ -208,7 +217,9 @@ export class ItemSystem {
         if (st.roulette <= 0) {
           st.roulette = 0;
           const position = standings.indexOf(slot) + 1 || racers;
-          st.held = rollItem(position, racers, this.rng);
+          st.held = rollItem(position, racers, this.rng, this.bannedPicks());
+          if (st.held.id === 'storm') this.stormCooldown = ITEMS.stormCooldown;
+          if (st.held.id === 'hunter') this.hunterCooldown = ITEMS.hunterCooldown;
           st.heldFor = 0;
           events.push({ kind: 'itemGet', slot, item: { ...st.held } });
         }
@@ -254,6 +265,15 @@ export class ItemSystem {
     // --- Objects ------------------------------------------------------------------------
     this.updateEntities(karts, events, dt, ground);
     return events;
+  }
+
+  /** Picks nobody may roll right now (the Storm / Hunter cooldowns). */
+  private bannedPicks(): ReadonlySet<ItemPick> | undefined {
+    if (this.stormCooldown <= 0 && this.hunterCooldown <= 0) return undefined;
+    const out = new Set<ItemPick>();
+    if (this.stormCooldown > 0) out.add('storm');
+    if (this.hunterCooldown > 0) out.add('hunter');
+    return out;
   }
 
   /** A kart got hit by something: spin out (unless Nova protects it). Returns true if it hit. */
@@ -354,12 +374,14 @@ export class ItemSystem {
       }
       case 'hunter':
         this.spawnHunter(slot, k);
+        this.hunterCooldown = ITEMS.hunterCooldown;
         break;
       case 'jumble':
         this.jumbleAhead(slot, karts, events);
         break;
       case 'storm':
         this.stormAhead(slot, karts, events);
+        this.stormCooldown = ITEMS.stormCooldown;
         break;
       case 'rocket':
         this.startRocket(slot, k, st);
@@ -382,9 +404,7 @@ export class ItemSystem {
     // Keep the number of traps on the road bounded: the oldest one goes first.
     const traps = this.entities.filter((e) => isTrap(e) && !e.trailing);
     if (traps.length >= ITEMS.maxSlicks) this.remove(traps[0]);
-    const back = ITEMS.trailDistance + index * ITEMS.tripleTrailGap;
-    const x = k.pos.x - Math.sin(k.heading) * back;
-    const z = k.pos.z - Math.cos(k.heading) * back;
+    const { x, z } = trailSpot(k, trailing ? index : 0);
     const pose = groundPose(this.track, x, z, k.heading, k.trackIndex, k.pos.y);
     this.entities.push({
       uid: this.nextUid++,
@@ -484,9 +504,9 @@ export class ItemSystem {
             dead.add(e);
             continue;
           }
-          const back = ITEMS.trailDistance + (e.trailIndex ?? 0) * ITEMS.tripleTrailGap;
-          e.x = owner.pos.x - Math.sin(owner.heading) * back;
-          e.z = owner.pos.z - Math.cos(owner.heading) * back;
+          const spot = trailSpot(owner, e.trailIndex ?? 0);
+          e.x = spot.x;
+          e.z = spot.z;
           e.heading = owner.heading;
           const pose = groundPose(this.track, e.x, e.z, e.heading, owner.trackIndex, owner.pos.y);
           e.y = pose.y;
@@ -574,10 +594,25 @@ export class ItemSystem {
     for (const e of dead) this.remove(e);
   }
 
-  /** A shot hit a dragged Peel / Decoy: that one is used up and the rest of the line closes up (a Peel x3 has three shields). */
+  /**
+   * A shot hit a dragged Peel / Decoy: that one is used up. A dragged Peel x3 blocks only this ONE hit: the rest of
+   * the pack breaks apart and is left lying on the road (still dangerous to whoever follows), so the pack is not a
+   * three-hit shield trail. (Fairness: one dragged item = one blocked shot, like a single Peel; the remaining peels
+   * keep their value as traps.)
+   */
   private useUpTrailing(hit: Entity): void {
     const st = this.states.get(hit.owner);
     if (!st) return;
+    if (hit.kind === 'slick' && st.held?.id === 'slick' && st.held.pack) {
+      for (const e of this.entities) {
+        if (e !== hit && e.kind === 'slick' && e.owner === hit.owner && e.trailing) {
+          e.trailing = false;
+          e.grace = ITEMS.ownerGrace;
+        }
+      }
+      Object.assign(st, { held: null, trailing: false, pressing: false });
+      return;
+    }
     const idx = hit.trailIndex ?? 0;
     for (const e of this.entities) {
       if (e !== hit && e.kind === hit.kind && e.owner === hit.owner && e.trailing && (e.trailIndex ?? 0) > idx) e.trailIndex = (e.trailIndex ?? 0) - 1;
@@ -1047,4 +1082,16 @@ export function botItemButton(slot: number, st: ItemState | undefined): number {
   // A short pulse (< tapSeconds) every 1.4 s.
   const phase = (st.heldFor - delay) % 1.4;
   return phase < 0.1 ? Buttons.ITEM : 0;
+}
+
+/**
+ * World position (x, z) of a dragged trap at place `index` behind kart `k`: `ITEMS.trailDistance` straight behind,
+ * plus the Peel x3 cluster offset of that place (ITEMS.peelPackSpots). Place 0 is right behind the kart.
+ */
+export function trailSpot(k: Pick<KartState, 'pos' | 'heading'>, index: number): { x: number; z: number } {
+  const spot = ITEMS.peelPackSpots[Math.min(index, ITEMS.peelPackSpots.length - 1)];
+  const back = ITEMS.trailDistance + spot.back;
+  const f = forwardOf(k.heading);
+  const r = rightOf(k.heading);
+  return { x: k.pos.x - f.x * back + r.x * spot.side, z: k.pos.z - f.z * back + r.z * spot.side };
 }

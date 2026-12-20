@@ -359,7 +359,7 @@ export const mushroomValley: TrackDef = {
   ],
   laps: 3,
   checkpoints: 20,
-  itemRowSpacing: 130, // twelve rows of boxes: one before and one after every crossing
+  itemRowSpacing: 260, // six rows of boxes (half the old twelve): one shortly after every crossing
   scenery: {
     seed: 61,
     trees: 320,

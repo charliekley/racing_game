@@ -155,7 +155,7 @@ export const midnightMidway: TrackDef = {
     [41.687, -207.790, 5.000],
   ],
   width: 16, offroadWidth: 5, bankPerCurvature: 4, maxBankDeg: 9,
-  laps: 3, checkpoints: 18, itemRowSpacing: 165,
+  laps: 3, checkpoints: 18, itemRowSpacing: 330,
   scenery: { seed: 802, trees: 140, buildings: 24 },
   terrain: { seed: 802, hills: { amplitude: 3, wavelength: 90 }, blend: 20 },
   theme: { grass: '#34305b', offroad: '#935381', sky: '#120e45', horizon: '#a556a0', mood: 'night' },

@@ -139,7 +139,7 @@ export const autumnSpeedway: TrackDef = {
   offroadWidth: 7,
   bankPerCurvature: 4,
   maxBankDeg: 8,
-  itemRowSpacing: 174,
+  itemRowSpacing: 348,
   walls: [
     // Wooden guard rails along the high road (a wall on a bridge stands at the deck edge).
     { from: at('rootRamp') + 0.6, to: at('ropeBridge'), side: 'both' },

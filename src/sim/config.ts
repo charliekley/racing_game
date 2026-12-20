@@ -152,8 +152,12 @@ export const ITEMS = {
   /** Item box pick-up radius (m) and how long a collected box stays away (s). */
   boxRadius: 1.9,
   boxRespawn: 5,
-  /** Item-box rows per track: one row every this many metres, 4 boxes per row. */
-  rowSpacing: 260,
+  /**
+   * Item-box rows per track: one row every this many metres, 4 boxes per row (tracks may set their own
+   * TrackDef.itemRowSpacing). Doubled from 260 after a 12-racer playtest ("the item boxes are way too frequent,
+   * the matches are chaos"): about half as many rows on every track.
+   */
+  rowSpacing: 520,
   /** ITEM pressed for less than this counts as a "tap" (use at once); longer = drag it behind you (s). */
   tapSeconds: 0.18,
   /** How far behind the kart a dragged/dropped item sits (m). */
@@ -220,6 +224,12 @@ export const ITEMS = {
   rocketGrace: 2.2,
 
   // --- Storm (lightning): shrinks every racer ahead of the user -------------------------------------
+  /**
+   * Field-wide cooldowns (s): once anybody rolls or fires a Storm, no racer can roll another Storm for this long
+   * (a playtest had back-to-back lightning); the same for the Hunter. The odds of other items fill in meanwhile.
+   */
+  stormCooldown: 28,
+  hunterCooldown: 20,
   /** Size of a shrunk kart (1 = normal), and how long the shrinking and the growing back take (s). */
   stormSize: 0.38,
   stormShrinkSeconds: 0.35,
@@ -253,8 +263,18 @@ export const ITEMS = {
   muzzleDistance: 2.4,
 
   // --- Triple packs (Ricochet x3, Peel x3) --------------------------------------------------------
-  /** Spacing (m) between the peels of a dragged Peel x3 (a line behind the kart; the first sits at `trailDistance`). */
-  tripleTrailGap: 2.3,
+  /**
+   * Where the peels of a Peel x3 sit behind the kart, by place in the pack (0 = nearest): `back` metres further
+   * back than `trailDistance`, `side` metres to the right (negative = left). A TIGHT little cluster (the whole pack
+   * fits in about 1.5 m) instead of the old 4.6 m line, which worked like a shield trail. A dragged pack also blocks
+   * only ONE hit in total: the struck peel and the shot are gone and the rest of the pack breaks apart onto the road
+   * (see ItemSystem.useUpTrailing).
+   */
+  peelPackSpots: [
+    { back: 0, side: 0 },
+    { back: 0.85, side: -0.7 },
+    { back: 0.85, side: 0.7 },
+  ] as readonly { back: number; side: number }[],
 
   // --- Decoy: a fake item box (red tinted) that spins out whoever touches it ------------------------
   decoyRadius: 1.5,

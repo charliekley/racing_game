@@ -354,7 +354,7 @@ home is solved in code: a first left bend whose angle is the smallest one that l
 shortfall (entering slower than 20 m/s) still lands on the road, and one entering at up to 40 m/s (a boosted top speed) lands on the target.
 The gap's control points drop 21 m, far more steeply than any road: `layoutStats` leaves every grade window that touches a gap out of the slope figures.
 
-Item rows come every ~124 m (`TrackDef.itemRowSpacing` 130 m, default 260 m for other tracks, 13 rows; the test wants a row within 170 m before and after every chasm),
+Item rows come every ~270 m (`TrackDef.itemRowSpacing` 260 m, default 520 m for other tracks, 6 rows, half the old 12 since the "too many item boxes" playtest; the test wants a row within 170 m after every chasm and within 250 m before it),
 and there are five chasms now (three gorges, the cave and the cliff).
 
 ### Fun rules of thumb
@@ -498,7 +498,7 @@ tunnel, then down to 72 m again (range 64 m, steepest climb 13.8 %, steepest dro
 | 7 | High ribbon | 103 -> 75 m | a kicker over a 9 m gap, a straight run-out, an S and a steep S-bend down (the lap's 14 % descent), then the long banked sky sweep (a U-turn, an S and a gentle S) back to the grid |
 
 The tunnel is the only way back up: the lap closes in height because everything after it runs downhill to the grid. 15 boost pads (10 with a
-star-ring arch), 14 rows of item boxes (`itemRowSpacing` 120 m).
+star-ring arch), 7 rows of item boxes (`itemRowSpacing` 240 m; it was 14 rows at 120 m before the "too many item boxes" playtest).
 
 ### How it works (and what other tracks do not see)
 

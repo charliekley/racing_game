@@ -132,7 +132,7 @@ export const emberPeaks: TrackDef = {
   offroadWidth: 8,
   bankPerCurvature: 5.4,
   maxBankDeg: 11,
-  itemRowSpacing: 178,
+  itemRowSpacing: 356,
   walls: [
     // Hairpin barriers on the outside of both switchback turns.
     { from: at('hairpin1') + 0.3, to: at('leg1') - 0.3, side: 'outer' },
