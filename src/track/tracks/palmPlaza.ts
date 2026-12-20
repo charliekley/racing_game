@@ -277,7 +277,7 @@ export const palmPlaza: TrackDef = {
   floatingItemRows: [{ at: along('fountain', 19), lift: 2.2 }],
   laps: 3,
   checkpoints: 10,
-  itemRowSpacing: 130,
+  itemRowSpacing: 260, // about six rows a lap (half the old density), like the other tracks
   scenery: {
     seed: 88,
     trees: 0,
