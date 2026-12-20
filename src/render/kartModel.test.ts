@@ -109,6 +109,25 @@ describe('driver faces', () => {
     }
   });
 
+  it('keeps both of Chip’s orange cheeks inside the front mask at every detail level', () => {
+    const chip = CHARACTERS.findIndex(c => c.look.species === 'penguin');
+    for (const lod of ['high', 'mid', 'low', 'far'] as const) {
+      const m = buildKartModel('#fff', 0, chip, lod);
+      const head = m.head.children[0] as THREE.Mesh;
+      const pos = head.geometry.getAttribute('position');
+      const col = head.geometry.getAttribute('color');
+      const sides = new Set<number>();
+      for (let i = 0; i < pos.count; i++) {
+        // Ignore the beak on the centreline and the navy and white feathers.
+        if (Math.abs(pos.getX(i)) < .09 || col.getX(i) < .5 || col.getZ(i) > .2) continue;
+        expect(pos.getZ(i)).toBeGreaterThan(.18);
+        expect(Math.abs(pos.getX(i))).toBeLessThan(.18);
+        sides.add(Math.sign(pos.getX(i)));
+      }
+      expect(sides).toEqual(new Set([-1, 1]));
+    }
+  });
+
   it('keeps morph targets on the reduced tier and the same visible mesh counts per tier', () => {
     const m = buildKartModel('#3a86ff', 0, 1);
     m.bakeFarModel();

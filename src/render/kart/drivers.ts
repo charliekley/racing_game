@@ -60,6 +60,38 @@ export class Piece {
     this.b.partPair(this.pick(radii, lo), { p, r: rot, s: radii }, color, surf);
     return this;
   }
+  /** A pair of inset markings, curved to the actual face instead of
+   * embedding two flat discs. The recessed rim seals the edge on low LODs. */
+  marking(center: V3, radii: V3, x: number, y: number, width: number, height: number, color: string, lift = .004): void {
+    const surface = ellipsoidZ(center, radii);
+    const points = [x, y, surface(x, y) + lift];
+    const triangles: number[] = [];
+    const mask = x === 0;
+    const segments = mask ? 40 : 16;
+    const rings = mask ? 8 : 2;
+    for (let j = 1; j <= rings + 1; j++) {
+      const ring = Math.min(1, j / rings);
+      const depth = j > rings ? -.016 : lift;
+      const start = points.length / 3;
+      for (let i = 0; i < segments; i++) {
+        const angle = i * Math.PI * 2 / segments;
+        const u = x + width * ring * Math.cos(angle);
+        // Chip's white bib dips in the middle above his beak.
+        const dip = mask ? .065 * Math.max(0, Math.sin(angle)) ** 10 * ring ** 2 : 0;
+        const v = y + height * ring * Math.sin(angle) - dip;
+        points.push(u, v, surface(u, v) + depth);
+        const a = start + i, b = start + (i + 1) % segments;
+        if (start === 1) triangles.push(0, a, b);
+        else triangles.push(a - segments, a, b, a - segments, b, b - segments);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+    g.setIndex(triangles);
+    g.computeVertexNormals();
+    if (mask) this.b.part(g, {}, color, SURF.fur);
+    else this.b.partPair(g, {}, color, SURF.matte);
+  }
   /** Rounded cone (base at p, pointing along the local +Y rotated by rot). */
   cone(p: V3, r: number, h: number, color: string, rot: V3 = [0, 0, 0], pair = false, surf: Surf = SURF.fur, bulge = 0.85): this {
     const g = roundCone(r, h, 14, bulge);
@@ -158,7 +190,7 @@ const SPECIES: Record<Species, SpeciesBuild> = {
     head(p, c) {
       p.e(HEAD_C, [0.31, 0.28, 0.28], c.P);
       // Cheek blush, upper beak (the lower beak is hinged, see the face) and a little tuft.
-      p.ep([0.2, 0.2, 0.2], [0.06, 0.04, 0.03], '#ff9aa8', SURF.matte, [0, 0.5, 0]);
+      p.marking(HEAD_C, [.31, .28, .28], .194, .195, .045, .029, '#ff9aa8');
       p.e([0, 0.26, 0.32], [0.075, 0.04, 0.09], c.S, SURF.gloss);
       p.cone([0, 0.5, 0.02], 0.045, 0.17, c.P, [0.4, 0, 0]);
       p.cone([0.03, 0.5, 0.02], 0.04, 0.14, c.L, [0.35, 0, -0.5]);
@@ -221,7 +253,7 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       for (const sx of [1, -1]) p.e([0.16 * sx, 0.44, 0.07], 0.115, c.P);
       // Nostrils, cheeks, head spots.
       p.ep([0.06, 0.255, 0.285], [0.014, 0.01, 0.01], '#27543a', SURF.matte, [0, 0, 0], true);
-      p.ep([0.22, 0.2, 0.18], [0.06, 0.04, 0.03], '#ff9fb0', SURF.matte, [0, 0.6, 0], true);
+      p.marking([0, .23, .03], [.34, .22, .27], .227, .224, .039, .023, '#ff9fb0');
       p.ep([0.08, 0.38, 0.19], [0.035, 0.02, 0.03], c.D, SURF.fur, [0.3, 0, 0], true);
     },
     face: (c) => ({
@@ -381,7 +413,7 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       p.e([0, 0.2, 0.28], [0.15, 0.115, 0.1], c.S, SURF.fur);
       p.e([0, 0.255, 0.365], [0.055, 0.036, 0.03], '#241713', SURF.gloss);
       // (Small eyes, thick brows and the mouth come from the face.)
-      p.ep([0.22, 0.2, 0.22], [0.06, 0.04, 0.03], '#e58f8f', SURF.matte, [0, 0.6, 0], true);
+      p.marking(HEAD_C, [.34, .3, .3], .219, .202, .04, .026, '#e58f8f');
     },
     face: (c) => ({
       eye: { x: 0.125, y: 0.34, z: 0.262, r: 0.062 },
@@ -434,17 +466,16 @@ const SPECIES: Record<Species, SpeciesBuild> = {
     head(p, c) {
       p.e(HEAD_C, [0.3, 0.27, 0.27], c.P);
       // White face mask that wraps under the eyes, orange cheek dabs, flat orange upper beak (the lower half is hinged, see the face) and a crest of feathers.
-      p.e([0, 0.25, 0.165], [0.235, 0.2, 0.15], PENGUIN_WHITE);
-      p.ep([0.2, 0.2, 0.2], [0.05, 0.035, 0.03], c.S, SURF.matte, [0, 0.6, 0], true);
+      p.marking(HEAD_C, [.3, .27, .27], 0, .232, .225, .187, PENGUIN_WHITE, .005);
+      p.marking(HEAD_C, [.3, .27, .27], .139, .204, .038, .025, c.S, .009);
       p.e([0, 0.245, 0.335], [0.07, 0.03, 0.1], c.S, SURF.gloss, [0.12, 0, 0]);
       p.cone([0, 0.5, 0.0], 0.04, 0.12, c.P, [-0.3, 0, 0]);
       p.cone([0.045, 0.49, 0.0], 0.035, 0.1, c.P, [-0.25, 0, -0.45]);
       p.cone([-0.045, 0.49, 0.0], 0.035, 0.1, c.P, [-0.25, 0, 0.45]);
     },
     face: (c) => {
-      const mask = ellipsoidZ([0, 0.25, 0.165], [0.235, 0.2, 0.15]);
       const head = ellipsoidZ(HEAD_C, [0.3, 0.27, 0.27]);
-      const surf = (x: number, y: number) => Math.max(mask(x, y), head(x, y));
+      const surf = (x: number, y: number) => head(x, y) + .005;
       return {
         eye: { x: 0.105, y: 0.34, z: 0.245, r: 0.078 },
         white: EYE_WHITE, pupil: EYE_DARK, pupilK: 0.55, lid: PENGUIN_WHITE,
@@ -509,7 +540,7 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       p.cone([0, 0.42, 0.22], 0.05, 0.12, c.S, [0.45, 0, 0], false, SURF.gloss, 0.9);
       p.cone([0.2, 0.47, -0.04], 0.07, 0.14, c.P, [0.1, 0, -0.5], true);
       p.cone([0.2, 0.47, -0.02], 0.04, 0.1, c.D, [0.15, 0, -0.5], true, SURF.matte);
-      p.ep([0.22, 0.2, 0.2], [0.06, 0.04, 0.03], '#e58f9f', SURF.matte, [0, 0.6, 0], true);
+      p.marking(HEAD_C, [.33, .27, .3], .23, .201, .034, .024, '#e58f9f');
     },
     face: (c) => ({
       eye: { x: 0.16, y: 0.355, z: 0.225, r: 0.07 },
@@ -613,7 +644,6 @@ function signature(p: Piece, species: Species): void {
       break;
     case 'fox':
       p.ep([0.207, 0.18, 0.167], [0.11, 0.065, 0.057], cream, SURF.fur, [0, 0.5, 0.21]);
-      p.ep([0.157, 0.195, -0.139], [0.088, 0.052, 0.05], cream, SURF.fur, [0, -0.6, 0.5]);
       break;
     case 'bear': // vintage rally headset
     case 'rhino': {
@@ -623,9 +653,6 @@ function signature(p: Piece, species: Species): void {
       p.ep([0.388, y, 0], [0.015, 0.038, 0.038], cream, SURF.gloss);
       break;
     }
-    case 'penguin':
-      p.ep([0.214, 0.232, -0.146], [0.078, 0.028, 0.029], '#ffad33', SURF.fur, [0, 0.88, 0.18]);
-      break;
     case 'owl':
       p.ep([0.177, 0.44, 0.193], [0.132, 0.036, 0.043], cream, SURF.fur, [0, 0.47, 0.26]);
       break;
