@@ -503,7 +503,7 @@ export class TrackView {
   /** Mushroom Valley: the caps, mist and cave (null on other tracks). */
   private mushrooms: MushroomView | null = null;
   private midway: Midway | null = null;
-  /** Thunderfoot Park: trees, fossil, gate and fences (null on other tracks). */
+  /** Dino Park: trees, fossil, gate and fences (null on other tracks). */
   private jungle: JungleView | null = null;
   private readonly venue: Venue;
 

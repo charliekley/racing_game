@@ -272,7 +272,7 @@ export interface MallDef {
 }
 
 /**
- * Thunderfoot Park look: a jungle full of giant trees, ferns and fossils. The trunks are solid (placed by the scenery
+ * Dino Park look: a jungle full of giant trees, ferns and fossils. The trunks are solid (placed by the scenery
  * planner, clear of every road); everything else is decoration drawn by src/render/env/jungle.ts.
  */
 export interface JungleDef {
@@ -354,7 +354,7 @@ export interface TrackDef {
     rainbow?: RainbowDef;
     /** Palm Plaza: an indoor shopping mall (see MallDef). The scenery planner places mall props instead of trees and houses. */
     mall?: MallDef;
-    /** Thunderfoot Park: jungle giants, fossils and the park's buildings (see JungleDef). */
+    /** Dino Park: jungle giants, fossils and the park's buildings (see JungleDef). */
     jungle?: JungleDef;
   };
   /** Colors for this track's look. */

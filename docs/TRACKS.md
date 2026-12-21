@@ -586,9 +586,9 @@ The clock in `src/sim/hazards/car.ts` drives the mesh, wheel rotation, collision
 
 Run `npx vitest run palmPlaza` for layout, landings, rail clearance, merge lines, scenery, timetable, parking, and three-lap bot races. Set `PRINT_LAPS=1` and add `--silent=false --reporter=verbose` for race diagnostics.
 
-## Thunderfoot Park (10th track)
+## Dino Park (10th track)
 
-A dinosaur reserve where the obstacles are animals (`?track=9`, last race of the Grand Prix). About 1.56 km, 17 m wide, 3 laps. Layout: `src/track/tracks/thunderfootPark.ts`, written with the turtle.
+A dinosaur reserve where the obstacles are animals (`?track=9`, last race of the Grand Prix). About 1.56 km, 17 m wide, 3 laps. Layout: `src/track/tracks/dinoPark.ts`, written with the turtle.
 
 ### Lap
 

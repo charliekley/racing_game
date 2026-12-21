@@ -334,7 +334,7 @@ rocks, houses and the distant mountains (see `biomeFor` in
   tables (leader and last place) that every position interpolates between. Save the file and the dev server reloads.
 * **Race rules:** countdown length, rocket-start window, finish grace period in
   [`src/sim/race.ts`](src/sim/race.ts).
-* **Tracks:** [`src/track/tracks/`](src/track/tracks/) (Ember Peaks, Dockside Loop, Cloud Garden, Switchback Summit, Autumn Speedway, Mushroom Valley, Rainbow Route (a glowing ribbon road in space: `?track=6`), Palm Plaza (a two-storey shopping mall with switching escalators, a gallery-or-atrium split with a ledge jump, a spiral ramp and a parking deck with traffic: `?track=7`), Midnight Midway (neon fairground, `?track=8`), Thunderfoot Park (a dinosaur reserve: drive between the feet of a giant, dodge a snapping rex, `?track=9`);
+* **Tracks:** [`src/track/tracks/`](src/track/tracks/) (Ember Peaks, Dockside Loop, Cloud Garden, Switchback Summit, Autumn Speedway, Mushroom Valley, Rainbow Route (a glowing ribbon road in space: `?track=6`), Palm Plaza (a two-storey shopping mall with switching escalators, a gallery-or-atrium split with a ledge jump, a spiral ramp and a parking deck with traffic: `?track=7`), Midnight Midway (neon fairground, `?track=8`), Dino Park (a dinosaur reserve: drive between the feet of a giant, dodge a snapping rex, `?track=9`);
   files starting with `_` are dev-only test tracks, see [`docs/TRACKS.md`](docs/TRACKS.md)).
   A track is a list of control points plus walls, ramps and boost pads placed
   "between point 10 and 11" style. To add one, copy that file, change the

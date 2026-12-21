@@ -153,7 +153,7 @@ export interface CarDef extends HazardBase {
   lane?: number;
 }
 
-/** Thunderfoot Park: a giant sauropod you drive UNDER. Only its feet can hit you (rules in sim/hazards/dinos.ts). */
+/** Dino Park: a giant sauropod you drive UNDER. Only its feet can hit you (rules in sim/hazards/dinos.ts). */
 export interface LongneckDef extends HazardBase {
   kind: 'longneck';
   at: number;
@@ -170,7 +170,7 @@ export interface LongneckDef extends HazardBase {
   gauge?: number;
 }
 
-/** Thunderfoot Park: a tyrannosaur beside the road that rears up, roars and snaps at one part of the road. */
+/** Dino Park: a tyrannosaur beside the road that rears up, roars and snaps at one part of the road. */
 export interface RexDef extends HazardBase {
   kind: 'rex';
   at: number;
@@ -180,7 +180,7 @@ export interface RexDef extends HazardBase {
   reach?: number;
 }
 
-/** Thunderfoot Park: a pack of small runners dashing across the road, alternately left to right and right to left. */
+/** Dino Park: a pack of small runners dashing across the road, alternately left to right and right to left. */
 export interface HerdDef extends HazardBase {
   kind: 'herd';
   at: number;

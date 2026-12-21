@@ -5,7 +5,7 @@ import { Track } from '../../sim/track';
 import { Roller } from '../../sim/hazards/roller';
 import { Venue } from './venues';
 
-// Thunderfoot Park has no Venue: its landmarks (gate, fossil, falls) are part of the jungle in env/jungle.ts.
+// Dino Park has no Venue: its landmarks (gate, fossil, falls) are part of the jungle in env/jungle.ts.
 it.each(TRACKS.filter((d) => !d.scenery?.jungle))('builds finite landmark geometry on $name', def => {
   const track = new Track(def);
   const venue = new Venue(track);

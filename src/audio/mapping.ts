@@ -28,7 +28,7 @@ export const SOUND_IDS = [
   'bounce',
   // Hunter and Decoy (and the Hunter's explosion). Only ever append to this list.
   'useHunter', 'useDecoy', 'hunterBlast',
-  // Thunderfoot Park.
+  // Dino Park.
   'stomp', 'rexRoar', 'rexSnap', 'chirps', 'squawk',
 ] as const;
 export type SoundId = (typeof SOUND_IDS)[number];

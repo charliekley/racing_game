@@ -134,7 +134,7 @@ export interface SceneryPlan {
   pierColliders: Collider[];
   /** Ground height lookup used for `y` (also used by the renderer for ground detail). */
   heightAt: (x: number, z: number) => number;
-  /** Thunderfoot Park (`scenery.jungle`): solid giant trunks between the roads (drawn by render/env/jungle.ts). Empty elsewhere. */
+  /** Dino Park (`scenery.jungle`): solid giant trunks between the roads (drawn by render/env/jungle.ts). Empty elsewhere. */
   jungle: { x: number; z: number; y: number; radius: number; height: number; seed: number }[];
   /** Palm Plaza (`scenery.mall`): palms in planters, parked cars, garage gates, lamp posts (see mallPlan.ts). Undefined elsewhere. */
   mall?: MallPlan;
@@ -449,7 +449,7 @@ function planForestGiants(site: Site, plan: SceneryPlan, h: (x: number, z: numbe
   }
 }
 
-// ---- Thunderfoot Park's jungle -----------------------------------------------
+// ---- Dino Park's jungle -----------------------------------------------
 
 /** Solid giant trunks near the roads (a jungle should lean in on you), but never where an animal walks or stands. */
 function planJungle(site: Site, plan: SceneryPlan, h: (x: number, z: number) => number, def: TrackDef, track: Track, solidOf: (c: Collider | null) => void): void {

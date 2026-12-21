@@ -1,4 +1,4 @@
-/** Tests of the dinosaurs of Thunderfoot Park and of the swingers on five other tracks. */
+/** Tests of the dinosaurs of Dino Park and of the swingers on five other tracks. */
 import { describe, expect, it } from 'vitest';
 import { TRACKS } from '../../track';
 import { KART, SIM_DT } from '../config';
@@ -8,7 +8,7 @@ import { BITE_RADIUS, FOOT_RADIUS, Herd, Longneck, Rex } from './dinos';
 import { Swinger } from './swinger';
 import { HazardSystem } from './system';
 
-const park = new Track(TRACKS.find((d) => d.name === 'Thunderfoot Park')!);
+const park = new Track(TRACKS.find((d) => d.name === 'Dino Park')!);
 const list = new HazardSystem(park).list;
 const straddler = list.find((h): h is Longneck => h instanceof Longneck && h.mode === 'straddle')!;
 const walker = list.find((h): h is Longneck => h instanceof Longneck && h.mode === 'cross')!;

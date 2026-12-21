@@ -1,5 +1,5 @@
 /**
- * Thunderfoot Park's jungle and buildings (looks only; the solid trunks come from the scenery plan).
+ * Dino Park's jungle and buildings (looks only; the solid trunks come from the scenery plan).
  *
  *  - GIANTS: buttressed jungle trees with flat umbrella crowns that reach over the road, and hanging vines.
  *  - UNDERGROWTH: ferns, paddle leaves and glowing blooms crowding the verges.

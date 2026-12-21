@@ -1,5 +1,5 @@
 /**
- * The dinosaurs of Thunderfoot Park. Three obstacles, one idea: they are ANIMALS, so you read their body language
+ * The dinosaurs of Dino Park. Three obstacles, one idea: they are ANIMALS, so you read their body language
  * instead of a light or a sign.
  *
  *  - Longneck: a gentle giant you drive UNDER. Either it stands over the road and stamps its feet one after another

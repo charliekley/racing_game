@@ -46,7 +46,7 @@ const VIEWS: Record<string, Partial<ShotView>> = {
   // The atrium from above and beside the escalators: both lanes, the guide robot, the glass roof and the shop walls.
   'Palm Plaza': { at: 0.285, ahead: 30, back: 34, side: 4, up: 13, fov: 62 },
   // The longneck standing over the road, seen from the road before it.
-  'Thunderfoot Park': { at: 0.187, ahead: 0, back: 34, side: 5, up: 5, fov: 60 },
+  'Dino Park': { at: 0.187, ahead: 0, back: 34, side: 5, up: 5, fov: 60 },
   'Midnight Midway': { at: 0.015, ahead: 32, back: 38, side: 5, up: 10, fov: 65 },
   'Rainbow Route': { at: 0.12, ahead: 0, back: 60, side: -190, up: 110, fov: 48 },
 };

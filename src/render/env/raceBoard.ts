@@ -12,7 +12,7 @@ const LIVERIES: Record<string, [string, string]> = {
   'Rainbow Route': ['#49268c', '#ff81ef'],
   'Palm Plaza': ['#006164', '#ff9ba3'],
   'Midnight Midway': ['#341767', '#ffb536'],
-  'Thunderfoot Park': ['#23482b', '#ffb03a'],
+  'Dino Park': ['#23482b', '#ffb03a'],
 };
 
 /** One two-sided LED fascia per course. Repaint only when a lamp changes,

@@ -397,7 +397,7 @@ export function grassTexture(base = '#5fae4a', seed = 1): THREE.CanvasTexture {
  */
 export function roadTexture(course = ''): THREE.CanvasTexture {
   const furnace = course === 'Ember Peaks', port = course === 'Dockside Loop';
-  const garden = course === 'Cloud Garden', snow = course === 'Switchback Summit', jungle = course === 'Thunderfoot Park';
+  const garden = course === 'Cloud Garden', snow = course === 'Switchback Summit', jungle = course === 'Dino Park';
   const tint = furnace ? [13,1,4] : port ? [-4,12,17] : garden ? [32,52,48] : snow ? [2,17,33] : jungle ? [34,24,6] : [0,7,19];
   const stripe = furnace ? '#ffb24e' : port ? '#ffd34c' : garden ? '#fff6cc' : snow ? '#64deff' : jungle ? '#f7c23c' : '#f3f3f1';
   return canvasTexture(

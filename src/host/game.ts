@@ -892,7 +892,7 @@ export class Game {
 
   /** Visual + camera reactions to a sim event (particles, shake, flashes). Haptics are handled in handleEvents. */
   private reactFx(e: WorldEvent): void {
-    // Thunderfoot Park: the ground shakes when something enormous puts its foot (or its jaws) down near you.
+    // Dino Park: the ground shakes when something enormous puts its foot (or its jaws) down near you.
     if (e.kind === 'hazardFire' && (e.type === 'longneck' || e.type === 'rex')) {
       const at = this.world.hazards?.list[e.hazard].pose(this.world.race!.time);
       for (const v of at ? this.views : []) {

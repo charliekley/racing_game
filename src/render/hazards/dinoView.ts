@@ -1,5 +1,5 @@
 /**
- * Draws the dinosaurs of Thunderfoot Park (the rules live in sim/hazards/dinos.ts).
+ * Draws the dinosaurs of Dino Park (the rules live in sim/hazards/dinos.ts).
  *
  * Everything that can touch a kart comes straight from the sim: the longnecks' four feet, the rex's jaws, every runner.
  * This file grows an animal around those points: legs reach from the hips to the feet, the body rides above them and

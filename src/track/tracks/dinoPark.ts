@@ -1,5 +1,5 @@
 /**
- * Thunderfoot Park: a jungle reserve where the exhibits got out. (Original course, about 1.56 km.)
+ * Dino Park: a jungle reserve where the exhibits got out. (Original course, about 1.56 km.)
  *
  *   1. PARK GATE     the start, then a sweep into the trees.
  *   2. THE MEADOW    a longneck stands over the road, stamping. The middle is safe; the boost pads are under its feet.
@@ -35,7 +35,7 @@ const route = t.route.slice(0, -1); // (the last point is the start again)
 /** Control-point position of a named point, plus `m` metres along the road. */
 function at(name: string, m = 0): number {
   let i = route.findIndex((p) => p.name === name);
-  if (i < 0) throw new Error(`Thunderfoot Park: no point called ${name}`);
+  if (i < 0) throw new Error(`Dino Park: no point called ${name}`);
   const gap = (a: number) => {
     const p = route[a].p;
     const q = route[(a + 1) % route.length].p;
@@ -45,8 +45,8 @@ function at(name: string, m = 0): number {
   return i + m / gap(i);
 }
 
-export const thunderfootPark: TrackDef = {
-  name: 'Thunderfoot Park',
+export const dinoPark: TrackDef = {
+  name: 'Dino Park',
   blurb: 'Drive under the longnecks, thread a fossil and keep clear of the rex.',
   points: route.map((r) => r.p),
   width: 17,

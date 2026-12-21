@@ -79,7 +79,7 @@ const plaza = score(124,41,'dorian','sawtooth','disco',[0,3,0,3,2,6,3,4, 6,2,0,3
   '. 2 4 . 6 - . 4','3 . 1 . . 3 6 8','7 - . 5 . 3 5 .','4 . 6 . 8 - . .',
 ],['6 - 3 . 1 - . .','4 - 2 . 6 - . .','7 - 4 . 2 - . .','3 5 7 . 5 - . .']);
 
-// Thunderfoot Park: a low, stomping minor riff over a broken beat, opening out into big major-ish answers.
+// Dino Park: a low, stomping minor riff over a broken beat, opening out into big major-ish answers.
 const jungle = score(112, 36, 'dorian', 'sawtooth', 'break', [0,0,3,6,0,5,3,4, 2,3,5,6], [
   '0 . 0 3 - 2 0 .','4 - . 3 2 . 0 -1','3 . 3 5 - 7 . 5','6 - 4 . 3 - 1 .',
   '0 . 0 4 - 7 4 .','9 - 8 . 7 - 5 .','3 5 . 7 9 - 7 5','4 - 2 . -1 - . .',
@@ -110,7 +110,7 @@ const BY_TRACK_NAME: Record<string, MusicId> = {
   'Rainbow Route': 'rainbow',
   'Palm Plaza': 'plaza',
   'Midnight Midway': 'midway',
-  'Thunderfoot Park': 'jungle',
+  'Dino Park': 'jungle',
 };
 const RACE_TUNES: MusicId[] = ['ember', 'dockside', 'cloud', 'summit', 'autumn', 'mushroom', 'rainbow', 'plaza', 'midway', 'jungle'];
 
