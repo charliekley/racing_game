@@ -98,9 +98,9 @@ The phone and laptop must be on the **same Wi-Fi**.
    steering wheel. The controller turns itself to match the first time, then
    **locks that layout** for the session: buttons never move, and steering
    can't be thrown off by the screen rotating mid-turn.
-6. Go through the pre-race screens (see *Characters and karts* below), holding the wheel level when you lock in your kart. During the 3-2-1 countdown the
-   phone keeps re-centering itself, so however you're holding it at GO is
-   "straight ahead" (even if you just picked it up). In a race, the **⟲** button
+6. Go through the pre-race screens (see *Characters and karts* below), holding the wheel level when you lock in your kart. Before every race each phone
+   asks you to hold it level and tap **OK**: that pose is "straight ahead" for the race, and the countdown
+   waits until everyone has tapped (30 s at most; Enter on the laptop skips the wait). The ⟲ button
    in the phone's top bar recenters instantly.
 7. Tips: Low Power Mode may stop the screen-awake feature from working. If the
    controller ever shows upside down, tap ⚙ → **Flip 180°** (it remembers).
@@ -157,7 +157,7 @@ serves the files.
 | **ITEM** (left, top) | Tap to use; hold to drag the item behind you, release to fire (see Items) |
 | Quick flick/shake | Trick when airborne off a ramp → boost on landing |
 | ⚙ | Settings: name, color, sensitivity, full-lock angle, invert, flip 180°, recenter |
-| ⟲ (top bar) | Recenter the wheel (also happens automatically during the countdown) |
+| ⟲ (top bar) | Recenter the wheel |
 | ping chip (top left) | Toggle debug overlay |
 | Middle of the screen | Position, lap, and a track map with every kart's dot (yours is bigger) |
 
@@ -231,7 +231,7 @@ Everything is mouse-clickable; players only use their phones.
 * Mode and track can be clicked too (the track arrows, the mode pills).
 * The small **X** on a player's quadrant removes that player: their slot frees up, their phone says "Removed from the game" with a **JOIN AGAIN** button, and it does not reconnect by itself.
 * Bots are only fill-ins for the grid (there is no way to add one as a player). They are named after their character ("Pip", "Rex"), preferring characters nobody picked; with more bots than characters a repeat gets a number ("Pip 2"). The same name shows on the HUD, results, standings, podium and phones. Fill-in bots have no screen and get colours nobody else has.
-* Silent development shortcuts: **G** / **Enter** start now, **Q** / **D** / **N** cycle graphics / bot difficulty / racers, **T** and **Left/Right** pick the track, **Up/Down** the mode, **Esc** goes back to the lobby, **`** toggles the debug readouts, **M** mutes.
+* Silent development shortcuts: **G** / **Enter** start now, **Q** / **D** / **N** cycle graphics / bot difficulty / racers, **T** and **Left/Right** pick the track, **Up/Down** the mode, **Esc** or **Space** pauses a race for everyone (with *Resume* and *Back to lobby*), **`** toggles the debug readouts, **M** mutes.
 
 Shortcuts for testing (these still use the keyboard: **A/D** steer, **W** gas, **S** brake, **Space** drift, **E** item, **R** trick): **`/host/?drive`** skips the lobby and races immediately; **`/host/?drive=4`** adds 3 computer drivers with their own views, for instant 4-way split-screen (`=2`, `=3` work too); `?track=5`, `?mode=gp` / `?mode=loser`, `?racers=12`, `?selectdemo=4` (fake players walking the pick screens).
 

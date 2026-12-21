@@ -486,3 +486,13 @@ body.playing.need-rotate .rotate { display: flex; }
 .overlay.kicked { z-index: 30; background: rgba(10, 12, 30, 0.98); gap: 18px; }
 .kicked-title { font-size: 26px; font-weight: 800; }
 .kicked-btn { margin-top: 0; padding: 14px 32px; }
+
+/* Level check: the bar tilts with the phone, the notches show level. */
+.overlay.level { z-index: 9; gap: 14px; background: rgba(10, 12, 30, 0.96); }
+.level h2 { margin: 0; font-size: 26px; }
+.level-dial { position: relative; width: 240px; height: 90px; }
+.level-mark { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: linear-gradient(90deg, #fff 14%, transparent 14% 86%, #fff 86%); opacity: 0.6; }
+.level-bar { position: absolute; left: 18%; right: 18%; top: 50%; height: 12px; margin-top: -6px; border-radius: 6px; background: #ffb03a; }
+.level-bar.ok { background: #4be08a; }
+.level #level-ok { min-width: 200px; }
+.level #level-ok:disabled { opacity: 0.35; }

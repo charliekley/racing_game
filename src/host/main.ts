@@ -494,6 +494,7 @@ function startDriving() {
   game.devItem = give === 'random' || (ITEM_IDS as readonly string[]).includes(give ?? '') ? (give as ItemId | 'random') : null;
   game.seriesRoster = seriesHost.seriesRoster(); // Grand Prix: the same bots (and skill tiers) every race
   game.start(players.slots.players.map((p) => p.index));
+  players.startLevelCheck(); // the karts wait on the grid until every phone is held level
   seriesHost.refresh(); // phones learn the series state ('racing')
 }
 
@@ -505,9 +506,28 @@ function raceAgain() {
   if (driving && players.slots.phase === 'results') seriesHost.next();
 }
 
+// --- Pause (Esc or Space on the laptop) ---------------------------------------------------------------
+// Pausing = the frame loop stops calling game.frame(). Everything in a race runs on the time passed to that
+// function, so karts, items, hazards and the race clock all stand still; the last picture stays on screen.
+const pauseEl = $('pause');
+let paused = false;
+function setPaused(on: boolean) {
+  if (on === paused) return;
+  if (on && !(driving && game && (players.slots.phase === 'countdown' || players.slots.phase === 'race'))) return;
+  paused = on;
+  if (game) game.paused = on;
+  audio.setPaused(on);
+  players.setPaused(on);
+  pauseEl.classList.toggle('hidden', !on);
+}
+$('pause-resume').addEventListener('click', () => setPaused(false));
+$('pause-lobby').addEventListener('click', () => backToLobby());
+
 function backToLobby() {
   if (!driving) return;
+  setPaused(false);
   driving = false;
+  players.endLevelCheck();
   seriesHost.end(); // (also takes the quadrants and the podium off the screen)
   showPostSelect(false);
   players.setPhase('lobby');
@@ -543,9 +563,22 @@ function updateStartBanner() {
 }
 lobbyView.render();
 
+// Was there something for Space to skip at the moment it was pressed? Noted in the capture phase, which runs
+// before the normal listeners, because game.ts ends the flyover in its own listener for the same key press.
+let skippedBySpace = false;
+window.addEventListener('keydown', () => (skippedBySpace = !!game?.skippable), { capture: true });
+
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && settingsPanel.isOpen) {
     settingsPanel.close(); // Esc closes the settings panel first (it must not also leave a race)
+    return;
+  }
+  const racing = driving && (players.slots.phase === 'countdown' || players.slots.phase === 'race');
+  if (racing && (e.code === 'Escape' || e.code === 'Space')) {
+    e.preventDefault(); // (Space would also press a focused button)
+    // Space skips the intro flyover and the photo finish (game.ts); the dev keyboard driver drifts with it.
+    const taken = e.code === 'Space' && !paused && (skippedBySpace || players.slots.players.some((p) => p.owner.kind === 'keyboard'));
+    if (!e.repeat && !taken) setPaused(!paused);
     return;
   }
   if (e.code === 'Escape') backToLobby();
@@ -599,7 +632,7 @@ function frame(now: number) {
       seriesHost.update(dt); // the clock after a race: quadrants, next race, podium, lobby
       seriesHost.updatePodium(dt);
     }
-    if (!postSelectOn) game.frame(dt); // (the quadrants cover the screen: the 3D game behind them rests)
+    if (!postSelectOn && !paused) game.frame(dt); // (the quadrants cover the screen: the 3D game behind them rests)
   } else lobbyView.updateDebug();
   frames++;
   if (now - fpsTimer > 500) {

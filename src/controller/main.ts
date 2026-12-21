@@ -100,8 +100,12 @@ let mySlot: number | null = null;
 let myColor = prefs.color;
 let ready = false;
 let phase: GamePhase = 'lobby';
-/** True during the race countdown: the steering keeps re-zeroing to the current pose. */
-let recentering = false;
+/** The level check before a race is waiting for our OK. */
+let levelAsked = false;
+/** More tilt than this (degrees) is not "level": the phone is on its way up, or lying around. */
+const MAX_LEVEL_TILT_DEG = 25;
+/** The TV paused the race. */
+let paused = false;
 let lobby: LobbyPlayerInfo[] = [];
 /** Race mode state from the host (menu / between races / podium) and the track pictures, once we are allowed to choose. */
 let series: SeriesInfo | null = null;
@@ -501,7 +505,8 @@ function handleHostMessage(msg: HostToController) {
       myColor = msg.color;
       ready = msg.ready;
       phase = msg.phase;
-      recentering = phase === 'countdown';
+      levelAsked = paused = false; // (the host repeats these right after its welcome if they still apply)
+      updateLevelOverlay();
       updateFlowVisibility();
       updateSeriesUi();
       flow.setHeader(`P${msg.slot + 1} · ${msg.name}`);
@@ -523,6 +528,8 @@ function handleHostMessage(msg: HostToController) {
       link = null;
       seriesMenu.sync(null);
       seriesMenu.close();
+      levelAsked = paused = false;
+      updateLevelOverlay();
       flow.setVisible(false);
       $('settings-panel').classList.add('hidden');
       showConn(null);
@@ -573,9 +580,8 @@ function handleHostMessage(msg: HostToController) {
     }
     case 'phase':
       phase = msg.phase;
-      // During the 3-2-1 countdown the wheel keeps re-centering, so wherever you
-      // are holding the phone at GO is "straight ahead" (even if you just picked it up).
-      recentering = phase === 'countdown';
+      if (phase !== 'countdown') levelAsked = false;
+      updateLevelOverlay();
       if (phase === 'lobby') phoneMap.clear();
       if (phase === 'lobby' || phase === 'results') ready = false;
       updateReadyButton();
@@ -616,6 +622,16 @@ function handleHostMessage(msg: HostToController) {
       // A tiny down-arrow reminds that swiping down on ITEM fires a Ricochet backward.
       document.querySelector('.btn.item')!.classList.toggle('hint-back', msg.item.kind === 'item' && msg.item.id === 'ricochet');
       break;
+    case 'level':
+      levelAsked = msg.on === true;
+      updateLevelOverlay();
+      if (levelAsked) vibrate(40);
+      break;
+    case 'paused':
+      paused = msg.on === true;
+      if (paused) touch.releaseAll();
+      updateLevelOverlay();
+      break;
     case 'haptic':
       vibrate(msg.pattern);
       break;
@@ -655,7 +671,6 @@ function sendInput() {
 let lastTick = performance.now();
 setInterval(() => {
   const now = performance.now();
-  if (recentering) motion.calibrate();
   motion.tickFallback(now - lastTick);
   lastTick = now;
   sendInput();
@@ -721,6 +736,7 @@ function layoutStage() {
 
 function frame() {
   layoutStage();
+  if (levelAsked || paused) drawLevel();
   // The wheel graphic turns a little with the steering (40 deg at full lock: enough to read, not dizzying).
   wheel.style.transform = `rotate(${(motion.steer * 40).toFixed(1)}deg)`;
   if (prefs.showDebug) {
@@ -782,6 +798,37 @@ $('flip-btn').addEventListener('click', () => {
   saveInverted(motion.steering.inverted);
   vibrate(20);
 });
+// --- Level check (before every race) and the pause screen -----------------------------------------------
+// One overlay for both: hold the phone the way you want "straight ahead" to be, tap OK. That pose is the zero for the
+// whole race. (It used to be taken over and over during the countdown, so a phone lying on a table set a wrong zero.)
+const levelBar = $('level-bar');
+const levelOk = $<HTMLButtonElement>('level-ok');
+function updateLevelOverlay() {
+  $('level-overlay').classList.toggle('hidden', !(levelAsked || paused));
+  $('level-title').textContent = levelAsked ? 'Hold your phone level' : 'Paused';
+  levelOk.textContent = levelAsked ? 'OK' : 'Re-center';
+}
+/** Is the phone held like a wheel, roughly level? (Without a sensor, on a laptop, there is nothing to check.) */
+function heldLevel(): boolean {
+  return !motion.hasSensor || (motion.validPose && Math.abs(motion.steering.tiltFromLevel) < MAX_LEVEL_TILT_DEG);
+}
+/** Called every frame while the overlay is up. */
+function drawLevel() {
+  const ok = heldLevel();
+  levelBar.style.transform = `rotate(${motion.hasSensor ? motion.steering.tiltFromLevel.toFixed(1) : 0}deg)`;
+  levelBar.classList.toggle('ok', ok);
+  levelOk.disabled = !ok;
+}
+levelOk.addEventListener('click', () => {
+  if (!heldLevel()) return;
+  motion.calibrate();
+  vibrate(20);
+  if (!levelAsked) return; // (paused: only re-centered)
+  levelAsked = false;
+  updateLevelOverlay();
+  link?.sendEvent({ t: 'level' });
+});
+
 $('recenter-chip').addEventListener('click', () => {
   motion.calibrate();
   vibrate(20);

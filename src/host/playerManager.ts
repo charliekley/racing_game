@@ -136,6 +136,42 @@ export class PlayerManager {
     this.broadcast(msg);
   }
 
+  // --- Level check: before every race each phone says which way is "straight ahead" -------------------
+  private levelWaiting = new Set<number>();
+  private paused = false;
+
+  /** Ask every connected phone to hold level and tap OK. The game keeps the karts on the grid until levelPending() is empty. */
+  startLevelCheck(): void {
+    this.levelWaiting.clear();
+    for (const p of this.slots.players) {
+      if (p.owner.kind !== 'phone' || !p.connected) continue;
+      this.levelWaiting.add(p.index);
+      this.sendTo(p.index, { t: 'level', on: true });
+    }
+  }
+
+  /** Names of the players who still have to tap OK. Nobody waits for a phone that lost its connection. */
+  levelPending(): string[] {
+    const names: string[] = [];
+    for (const slot of this.levelWaiting) {
+      const p = this.slots.slots[slot];
+      if (p?.connected) names.push(p.name);
+    }
+    return names;
+  }
+
+  /** Stop asking (skipped on the laptop, took too long, or the race was left). Those phones keep the zero they had. */
+  endLevelCheck(): void {
+    for (const slot of this.levelWaiting) this.sendTo(slot, { t: 'level', on: false });
+    this.levelWaiting.clear();
+  }
+
+  /** Tell the phones the race is paused / goes on (phones that join meanwhile are told too). */
+  setPaused(on: boolean): void {
+    this.paused = on;
+    this.broadcast({ t: 'paused', on });
+  }
+
   // --- Selection flow (name -> character -> kart -> ready) ---------------------------------------
   /** Where the TV display learns what everyone is picking. Set by main.ts; every change is published from lobbyChanged(). */
   hub: SelectionHub | null = null;
@@ -187,6 +223,7 @@ export class PlayerManager {
   }
 
   setPhase(phase: GamePhase): void {
+    if (phase !== 'countdown') this.endLevelCheck(); // a phone that comes back mid-race is not stopped to level
     this.slots.phase = phase;
     if (phase === 'lobby') {
       this.slots.resetToLobby();
@@ -329,6 +366,8 @@ export class PlayerManager {
         session.link.sendEvent(this.welcomeFor(slot));
         if (this.trackMsg && this.slots.phase !== 'lobby') session.link.sendEvent(this.trackMsg);
         if (this.seriesMsg) session.link.sendEvent(this.seriesMsg);
+        if (this.levelWaiting.has(slot.index)) session.link.sendEvent({ t: 'level', on: true });
+        if (this.paused) session.link.sendEvent({ t: 'paused', on: true });
         this.lobbyChanged();
         return;
       }
@@ -354,6 +393,9 @@ export class PlayerManager {
         if (changed) this.lobbyChanged();
         return;
       }
+      case 'level':
+        if (session.slotIndex !== null) this.levelWaiting.delete(session.slotIndex);
+        return;
       case 'setup':
       case 'pick':
       case 'series':

@@ -135,6 +135,9 @@ interface PlayerView {
   rect: Rect;
 }
 
+/** How long (s) the grid waits for phones that have not confirmed they are level. */
+const LEVEL_TIMEOUT = 30;
+
 export class Game {
   private renderer: THREE.WebGLRenderer;
   /** Render pipeline (HDR target, bloom, grade); see src/render/post/pipeline.ts. */
@@ -274,13 +277,21 @@ export class Game {
     container.appendChild(this.results);
     const help = document.createElement('div');
     help.className = 'hud-help';
-    help.textContent = 'Esc: lobby';
+    help.textContent = 'Esc: pause';
     container.appendChild(help);
+    this.levelPrompt = document.createElement('div');
+    this.levelPrompt.className = 'level-prompt hidden';
+    container.appendChild(this.levelPrompt);
 
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', () => {
+      this.resize();
+      if (this.paused) this.frame(0); // resizing clears the picture: draw the frozen moment again
+    });
     // Space / Enter skips the intro flyover.
     window.addEventListener('keydown', (e) => {
+      if (e.repeat || this.paused) return;
       if (this.flyover.active && (e.code === 'Space' || e.code === 'Enter')) this.endIntro();
+      else if (e.code === 'Enter') this.players.endLevelCheck(); // don't wait for the phones any longer
       if (this.photo.active && (e.code === 'Space' || e.code === 'Enter')) this.photo.skip(); // skip the photo-finish slow motion
     });
   }
@@ -554,7 +565,9 @@ export class Game {
     this.elapsed += dt;
     // While the intro flyover plays the simulation is paused (karts wait on the grid).
     if (this.flyover.tick(dt)) this.endIntro();
-    const intro = this.flyover.active;
+    // Afterwards the karts keep waiting until every phone has set its "straight ahead" (see PlayerManager.startLevelCheck).
+    const levelling = this.waitForLevel(dt);
+    const intro = this.flyover.active || levelling;
     // Photo finish: slow motion = feed the fixed-step loop less time (the sim still steps in exact 1/60 s steps, only fewer per second).
     const timeScale = this.photo.tick(dt);
     const sdt = dt * timeScale; // "slowed" seconds: particles and the camera follow the slow motion too
@@ -819,6 +832,30 @@ export class Game {
         v.hud.setWrongWay(show);
       }
     }
+  }
+
+  /** Shown on the TV while players still have to tap OK on their phone. */
+  private readonly levelPrompt: HTMLElement;
+  private levelWait = 0;
+
+  /** True while the start is held back for the phones' level check. Gives up after LEVEL_TIMEOUT, so one abandoned phone cannot block a race. */
+  private waitForLevel(dt: number): boolean {
+    const names = this.world.race?.phase === 'countdown' ? this.players.levelPending() : [];
+    const text = names.length ? `Hold your phone level and tap OK: ${names.join(', ')}` : '';
+    if (this.levelPrompt.textContent !== text) {
+      this.levelPrompt.textContent = text;
+      this.levelPrompt.classList.toggle('hidden', !text);
+    }
+    this.levelWait = names.length && !this.flyover.active ? this.levelWait + dt : 0;
+    if (this.levelWait > LEVEL_TIMEOUT) this.players.endLevelCheck();
+    return names.length > 0;
+  }
+
+  /** Set by main.ts, which stops calling frame() while the race is paused. */
+  paused = false;
+  /** Anything on screen that Space already skips (then it must not pause as well). */
+  get skippable(): boolean {
+    return this.flyover.active || this.photo.active;
   }
 
   /** Start the pre-race flyover: hide the HUD and show the track name. */

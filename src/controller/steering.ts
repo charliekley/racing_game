@@ -142,6 +142,11 @@ export class SteeringProcessor {
     return this.calibrated;
   }
 
+  /** Degrees between how the phone is held now and truly level (whatever "straight ahead" was set to). */
+  get tiltFromLevel(): number {
+    return wrapDeg(this.centerDeg + this.lastAngle);
+  }
+
   /** Use the most recent pose as "straight ahead". */
   calibrate(): void {
     this.centerDeg = wrapDeg(this.centerDeg + this.lastAngle);

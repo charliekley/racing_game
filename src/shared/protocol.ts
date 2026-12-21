@@ -289,6 +289,8 @@ export type ControllerToHost =
   | { t: 'pick'; track: number }
   /** Menu owner only: back to the menu after a race ('menu'), or finish a series now ('stop'). Anyone who may choose a track asks for the preview cards with 'cards'. */
   | { t: 'series'; act: 'menu' | 'stop' | 'cards' }
+  /** "I am holding the phone level": this player tapped OK on the level check before a race. */
+  | { t: 'level' }
   | { t: 'ping'; id: number; sentAt: number }
   | { t: 'pong'; id: number; sentAt: number };
 
@@ -310,6 +312,10 @@ export type HostToController =
       item: ItemDisplay;
     }
   | { t: 'haptic'; pattern: number[] }
+  /** Level check before a race: `on` = ask the player to hold the phone level and tap OK (answered with `level`), off = stop asking. */
+  | { t: 'level'; on: boolean }
+  /** The race was paused / resumed on the laptop. */
+  | { t: 'paused'; on: boolean }
   /**
    * Track outline for the phone's minimap: flat [x, z, x, z, …] along the centerline, road width `w` (m).
    * `map` (optional, so older hosts still work) is the full picture: roads with heights, bridges, cliffs,
@@ -327,8 +333,8 @@ export type HostToController =
   | { t: 'ping'; id: number; sentAt: number }
   | { t: 'pong'; id: number; sentAt: number };
 
-const CONTROLLER_TYPES = new Set(['hello', 'profile', 'ready', 'select', 'setup', 'pick', 'series', 'ping', 'pong']);
-const HOST_TYPES = new Set(['welcome', 'select', 'reject', 'kicked', 'lobby', 'phase', 'status', 'haptic', 'track', 'map', 'series', 'tracks', 'drift', 'ping', 'pong']);
+const CONTROLLER_TYPES = new Set(['hello', 'profile', 'ready', 'select', 'setup', 'pick', 'series', 'level', 'ping', 'pong']);
+const HOST_TYPES = new Set(['welcome', 'select', 'reject', 'kicked', 'lobby', 'phase', 'status', 'haptic', 'level', 'paused', 'track', 'map', 'series', 'tracks', 'drift', 'ping', 'pong']);
 
 /** Validate a phone's `setup` message. Bad fields are dropped; returns null if nothing valid is left. */
 export function parseSetup(m: unknown, trackCount: number): { mode?: SeriesMode; track?: number; done?: true } | null {

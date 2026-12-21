@@ -113,6 +113,14 @@ export class AudioEngine {
     });
   }
 
+  /** True while the game is paused: the whole sound engine is frozen and continues exactly where it stopped. */
+  private paused = false;
+  setPaused(on: boolean): void {
+    this.paused = on;
+    if (!this.ctx) return;
+    void (on ? this.ctx.suspend() : this.ctx.resume()).catch(() => undefined);
+  }
+
   // --- Setup -------------------------------------------------------------------
 
   /** Create (or resume) the AudioContext. Safe to call any time, any number of times. */
@@ -120,7 +128,7 @@ export class AudioEngine {
     if (this.failed) return;
     try {
       if (!this.ctx) this.build();
-      if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+      if (this.ctx && !this.paused && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
     } catch {
       this.failed = true; // no Web Audio: stay silent
       return;
