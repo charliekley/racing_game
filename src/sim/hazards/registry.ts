@@ -11,6 +11,8 @@ import { Gust } from './gust';
 import { Beetle } from './beetle';
 import { Escalator } from './escalator';
 import { Car } from './car';
+import { Herd, Longneck, Rex } from './dinos';
+import { Swinger } from './swinger';
 import type { Hazard } from './types';
 
 type Factory = (id: number, def: HazardDef, track: Track) => Hazard;
@@ -23,4 +25,8 @@ export const HAZARD_FACTORIES: Record<HazardDef['kind'], Factory> = {
   beetle: (id, def, track) => new Beetle(id, def as Extract<HazardDef, { kind: 'beetle' }>, track),
   escalator: (id, def, track) => new Escalator(id, def as Extract<HazardDef, { kind: 'escalator' }>, track),
   car: (id, def, track) => new Car(id, def as Extract<HazardDef, { kind: 'car' }>, track),
+  longneck: (id, def, track) => new Longneck(id, def as Extract<HazardDef, { kind: 'longneck' }>, track),
+  rex: (id, def, track) => new Rex(id, def as Extract<HazardDef, { kind: 'rex' }>, track),
+  herd: (id, def, track) => new Herd(id, def as Extract<HazardDef, { kind: 'herd' }>, track),
+  swinger: (id, def, track) => new Swinger(id, def as Extract<HazardDef, { kind: 'swinger' }>, track),
 };

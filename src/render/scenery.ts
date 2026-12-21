@@ -323,7 +323,7 @@ function buildBackdrop(site: Site, style: Style, def: TrackDef, rnd: () => numbe
       }
     }
   }
-  for (const [ring, haze, count] of (def.scenery.treetop ? [] : [
+  for (const [ring, haze, count] of (def.scenery.treetop || def.scenery.jungle ? [] : [
     [0, 0.3, 14],
     [1, 0.5, 18],
   ]) as readonly (readonly [number, number, number])[]) {

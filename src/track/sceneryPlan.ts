@@ -134,6 +134,8 @@ export interface SceneryPlan {
   pierColliders: Collider[];
   /** Ground height lookup used for `y` (also used by the renderer for ground detail). */
   heightAt: (x: number, z: number) => number;
+  /** Thunderfoot Park (`scenery.jungle`): solid giant trunks between the roads (drawn by render/env/jungle.ts). Empty elsewhere. */
+  jungle: { x: number; z: number; y: number; radius: number; height: number; seed: number }[];
   /** Palm Plaza (`scenery.mall`): palms in planters, parked cars, garage gates, lamp posts (see mallPlan.ts). Undefined elsewhere. */
   mall?: MallPlan;
 }
@@ -331,7 +333,8 @@ export function planScenery(track: Track, heightAt?: (x: number, z: number) => n
   const rnd = planRandom(def.scenery.seed);
   const biome = biomeFor(def.theme);
   // Mushroom Valley is a pine-covered mountain: mostly pines, more rocks.
-  const rules = def.scenery.mushroom ? { ...BIOME_RULES[biome], trees: { pine: 0.75, round: 0.12, poplar: 0.13 }, rockDensity: 0.7 } : BIOME_RULES[biome];
+  // The jungle has no pines at all.
+  const rules = def.scenery.jungle ? { ...BIOME_RULES[biome], trees: { round: 0.9, poplar: 0.1 }, rockDensity: 1 } : def.scenery.mushroom ? { ...BIOME_RULES[biome], trees: { pine: 0.75, round: 0.12, poplar: 0.13 }, rockDensity: 0.7 } : BIOME_RULES[biome];
   const site = new Site(track);
   const seed = () => Math.floor(rnd() * 4294967296);
 
@@ -339,6 +342,7 @@ export function planScenery(track: Track, heightAt?: (x: number, z: number) => n
     biome,
     blocks: [],
     giantTrees: [],
+    jungle: [],
     bounds: { cx: site.cx, cz: site.cz, radius: site.radius },
     trees: [],
     bushes: [],
@@ -380,6 +384,7 @@ export function planScenery(track: Track, heightAt?: (x: number, z: number) => n
   }
 
   planForestGiants(site, plan, h, def, solidOf);
+  planJungle(site, plan, h, def, track, solidOf);
 
   if (def.scenery.mall) {
     // Palm Plaza is an indoor mall: palms in planters, parked cars and garages instead of the countryside (mallPlan.ts).
@@ -441,6 +446,41 @@ function planForestGiants(site: Site, plan: SceneryPlan, h: (x: number, z: numbe
     placed.push({ x, z, r: radius });
     plan.giantTrees.push({ x, z, y, scale: 1, rotationY: 0, seed: Math.floor(rnd() * 4294967296), solid: true, collider, radius, height, crown: height * (0.36 + rnd() * 0.12) });
     made++;
+  }
+}
+
+// ---- Thunderfoot Park's jungle -----------------------------------------------
+
+/** Solid giant trunks near the roads (a jungle should lean in on you), but never where an animal walks or stands. */
+function planJungle(site: Site, plan: SceneryPlan, h: (x: number, z: number) => number, def: TrackDef, track: Track, solidOf: (c: Collider | null) => void): void {
+  const jungle = def.scenery.jungle;
+  if (!jungle) return;
+  // The animals' own ground stays clear of every plant and prop.
+  for (const z of def.hazards ?? []) {
+    if (z.kind !== 'longneck' && z.kind !== 'rex' && z.kind !== 'herd') continue;
+    const s = track.sAt(z.at);
+    const span = z.kind === 'longneck' ? (z.mode === 'cross' ? (z.span ?? 30) + 26 : 14) : 34;
+    for (let d = -span; d <= span; d += 5) {
+      if (z.kind === 'rex' && d * (z.side ?? 1) < 0) continue;
+      const p = track.pointAt(s, d);
+      site.reserve(p.x, p.z, z.kind === 'herd' ? 10 : 9);
+    }
+  }
+  const falls = track.pointAt(track.sAt(jungle.falls), 0);
+  site.reserve(falls.x, falls.z, 46);
+  const rnd = planRandom(def.scenery.seed ^ 0x51ab);
+  for (let tries = 0; tries < jungle.giants * 60 && plan.jungle.length < jungle.giants; tries++) {
+    const [x, z] = site.randomPoint(rnd);
+    const radius = 1.7 + rnd() * 1.9;
+    const d = site.distToTrack(x, z);
+    if (d < radius + site.outer + 5 || (d > 60 && rnd() < 0.7)) continue;
+    if (site.reserved.some((r) => Math.hypot(r.x - x, r.z - z) < r.r + radius)) continue;
+    if (plan.jungle.some((g) => Math.hypot(g.x - x, g.z - z) < 17)) continue;
+    const height = 30 + radius * 5 + rnd() * 10;
+    const y = h(x, z);
+    solidOf(circle(x, z, y, radius * 1.15, height));
+    site.reserve(x, z, radius * 2 + 1);
+    plan.jungle.push({ x, z, y, radius, height, seed: Math.floor(rnd() * 1e6) });
   }
 }
 

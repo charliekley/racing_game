@@ -102,7 +102,7 @@ describe('shots follow the ground', () => {
   it('flies over a raised drawbridge leaf instead of through it', () => {
     const track = new Track({
       ...docksideLoop,
-      hazards: [...(docksideLoop.hazards ?? []).filter((h) => h.kind !== 'drawbridge'), { kind: 'drawbridge', from: 57, to: 60, period: 24, phase: 9 }],
+      hazards: [{ kind: 'drawbridge', from: 57, to: 60, period: 24, phase: 9 }],
     });
     const system = new HazardSystem(track);
     const bridge = system.list[0] as Drawbridge;

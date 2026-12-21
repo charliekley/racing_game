@@ -498,6 +498,41 @@ export const SYNTHS: Record<SoundId, SynthFn> = {
     for (const [off, f] of [[0.09, 1500], [0.14, 1900], [0.2, 1300], [0.25, 1700]]) noiseBurst(e, t + off, { dur: 0.03, gain: 0.1 * g, f0: f, q: 4 });
     return 0.4;
   },
+  stomp: (e, t, g) => {
+    // A foot the size of a car: a sub-bass drop, a dull slap of earth and gravel settling.
+    tone(e, t, { type: 'sine', f0: 78, f1: 26, dur: 0.5, gain: 0.7 * g });
+    noiseBurst(e, t, { dur: 0.22, gain: 0.35 * g, filter: 'lowpass', f0: 420, f1: 90, q: 0.8, a: 0.004 });
+    noiseBurst(e, t + 0.08, { dur: 0.35, gain: 0.08 * g, f0: 1900, f1: 900, q: 1 });
+    return 0.6;
+  },
+  rexRoar: (e, t, g) => {
+    // Three growling layers that swell, crack upwards and fall away, with breath on top.
+    for (const [f, d] of [[92, 0], [97, 0.02], [139, 0.05]]) {
+      tone(e, t + d, { type: 'sawtooth', f0: f * 0.8, f1: f * 1.9, dur: 0.42, gain: 0.2 * g, cutoff: 900, a: 0.1 });
+      tone(e, t + d + 0.38, { type: 'sawtooth', f0: f * 1.9, f1: f * 0.62, dur: 0.85, gain: 0.22 * g, cutoff: 760 });
+    }
+    noiseBurst(e, t + 0.05, { dur: 1.2, gain: 0.3 * g, f0: 520, f1: 240, q: 1.6, a: 0.25 });
+    // A fast flutter in the throat.
+    for (let i = 0; i < 9; i++) noiseBurst(e, t + 0.2 + i * 0.085, { dur: 0.05, gain: 0.13 * g, filter: 'lowpass', f0: 700, q: 2 });
+    return 1.3;
+  },
+  rexSnap: (e, t, g) => {
+    // Jaws: a rush of air, then teeth.
+    noiseBurst(e, t, { dur: 0.16, gain: 0.22 * g, f0: 300, f1: 1500, q: 1, a: 0.08 });
+    noiseBurst(e, t + 0.15, { dur: 0.05, gain: 0.5 * g, f0: 1700, q: 2, a: 0.001 });
+    tone(e, t + 0.15, { type: 'sine', f0: 150, f1: 42, dur: 0.32, gain: 0.55 * g });
+    return 0.5;
+  },
+  chirps: (e, t, g) => {
+    // A pack calling to each other in the ferns.
+    for (const [o, f] of [[0, 1250], [0.13, 1500], [0.24, 1180], [0.42, 1650], [0.52, 1350], [0.7, 1750]]) tone(e, t + o, { type: 'triangle', f0: f, f1: f * 1.45, dur: 0.075, gain: 0.2 * g });
+    return 0.8;
+  },
+  squawk: (e, t, g) => {
+    tone(e, t, { type: 'sawtooth', f0: 900, f1: 420, dur: 0.18, gain: 0.22 * g, cutoff: 2600 });
+    tone(e, t, { type: 'sine', f0: 170, f1: 70, dur: 0.16, gain: 0.4 * g });
+    return 0.3;
+  },
 };
 
 // --- Music voices ------------------------------------------------------------

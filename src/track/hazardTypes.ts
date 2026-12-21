@@ -153,5 +153,48 @@ export interface CarDef extends HazardBase {
   lane?: number;
 }
 
-export type HazardDef = GeyserDef | DrawbridgeDef | GustDef | RollerDef | BeetleDef | EscalatorDef | CarDef;
+/** Thunderfoot Park: a giant sauropod you drive UNDER. Only its feet can hit you (rules in sim/hazards/dinos.ts). */
+export interface LongneckDef extends HazardBase {
+  kind: 'longneck';
+  at: number;
+  /**
+   * 'straddle': stands over the road facing the traffic and stamps its four feet one after another (`period` = all four).
+   * 'cross': walks across the road from one verge to the other and back (`period` = there and back).
+   */
+  mode: 'straddle' | 'cross';
+  /** Size (default 1: the belly is about 8 m up). */
+  scale?: number;
+  /** 'cross': how far (m) from the road centre it walks to either side (default 30). */
+  span?: number;
+  /** Half the distance (m) between its left and right feet. */
+  gauge?: number;
+}
+
+/** Thunderfoot Park: a tyrannosaur beside the road that rears up, roars and snaps at one part of the road. */
+export interface RexDef extends HazardBase {
+  kind: 'rex';
+  at: number;
+  /** Which side it stands on: 1 = right (default), -1 = left. */
+  side?: 1 | -1;
+  /** Where the jaws land, as a fraction of the road's half width on its own side (default 0.42; 0 = the middle). */
+  reach?: number;
+}
+
+/** Thunderfoot Park: a pack of small runners dashing across the road, alternately left to right and right to left. */
+export interface HerdDef extends HazardBase {
+  kind: 'herd';
+  at: number;
+  count?: number;
+}
+
+/** One big thing moving from side to side across the road, dressed for its track (see sim/hazards/swinger.ts). `period` = there and back. */
+export interface SwingerDef extends HazardBase {
+  kind: 'swinger';
+  at: number;
+  skin: 'crate' | 'log' | 'bee' | 'snail' | 'star';
+  /** How far (m) from the road centre it travels to each side (default: half the road width). */
+  span?: number;
+}
+
+export type HazardDef = GeyserDef | DrawbridgeDef | GustDef | RollerDef | BeetleDef | EscalatorDef | CarDef | LongneckDef | RexDef | HerdDef | SwingerDef;
 export type HazardKind = HazardDef['kind'];

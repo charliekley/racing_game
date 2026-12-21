@@ -196,6 +196,10 @@ export const cloudGarden: TrackDef = {
     { kind: 'gust', from: 11.2, to: 14.9, dir: 1, strength: 110, period: 4, phase: 2, warn: 1.2, active: 1.8 },
     { kind: 'gust', from: 49.2, to: 53.8, dir: -1, strength: 110, period: 4.5, phase: 4, warn: 1.2, active: 1.8 },
     { kind: 'gust', from: 78.1, to: 82.9, dir: 1, strength: 110, period: 5, phase: 1, warn: 1.2, active: 1.8 },
+    // Giant bumblebees patrolling from flower bed to flower bed.
+    { kind: 'swinger', skin: 'bee', at: 7.3, period: 6, phase: 0 },
+    { kind: 'swinger', skin: 'bee', at: 42, period: 6.4, phase: 2 },
+    { kind: 'swinger', skin: 'bee', at: 74, period: 6, phase: 3.5 },
   ],
   // THE CANNON: mandatory. Mouth = the pad at point 58, landing = point 62 on island E (about 195 m away, 175 m of it sky).
   cannons: [{ at: 58, offset: 0, target: { at: 62, offset: 0 }, flightTime: 4.6, apex: 38, mandatory: true }],

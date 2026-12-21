@@ -1,5 +1,6 @@
 import { Venue } from './env/venues';
 import { Midway } from './env/midway';
+import { JungleView } from './env/jungle';
 /**
  * Builds the visible track from the same samples the physics uses: banked road with lane
  * markings, raised rounded kerbs, off-road shoulders, jersey barriers with rails, ramps, glowing
@@ -482,6 +483,10 @@ export class TrackView {
       this.midway = new Midway(track);
       this.group.add(this.midway.group);
     }
+    if (def.scenery.jungle) {
+      this.jungle = new JungleView(track);
+      this.group.add(this.jungle.group);
+    }
     // Mushroom Valley: giant caps, gorge mist and the glowing cave (added after the merge: they animate).
     if (isMushroom(track)) {
       this.mushrooms = new MushroomView(track);
@@ -498,6 +503,8 @@ export class TrackView {
   /** Mushroom Valley: the caps, mist and cave (null on other tracks). */
   private mushrooms: MushroomView | null = null;
   private midway: Midway | null = null;
+  /** Thunderfoot Park: trees, fossil, gate and fences (null on other tracks). */
+  private jungle: JungleView | null = null;
   private readonly venue: Venue;
 
   /** Treetop tracks: the leaves that fly up when a kart drives through a leaf pile (null elsewhere). */
@@ -515,6 +522,7 @@ export class TrackView {
     ENV_TIME.value = time;
     this.mushrooms?.update(time);
     this.midway?.update(time);
+    this.jungle?.update(time);
     this.venue.update(time, raceTime);
     this.rainbow?.update(time);
     this.mallView?.update(time);

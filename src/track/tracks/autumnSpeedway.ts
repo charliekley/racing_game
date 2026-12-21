@@ -244,6 +244,9 @@ export const autumnSpeedway: TrackDef = {
     { kind: 'beetle', at: at('hollowS') + 0.5, period: 9, phase: 0 },
     { kind: 'beetle', at: at('acornHollow'), period: 9, phase: 3 },
     { kind: 'beetle', at: at('acornHollow') + 2.2, period: 9, phase: 6 },
+    // Logs on ropes: one up on the high road, one on the forest floor.
+    { kind: 'swinger', skin: 'log', at: 13.5, period: 5, phase: 0, span: 5.5 },
+    { kind: 'swinger', skin: 'log', at: 54.2, period: 5, phase: 2, span: 6.5 },
   ],
   // Everything above the floor is a branch road on a bridge (the forest floor stays natural underneath).
   bridges: [

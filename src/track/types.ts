@@ -271,6 +271,21 @@ export interface MallDef {
   low?: number;
 }
 
+/**
+ * Thunderfoot Park look: a jungle full of giant trees, ferns and fossils. The trunks are solid (placed by the scenery
+ * planner, clear of every road); everything else is decoration drawn by src/render/env/jungle.ts.
+ */
+export interface JungleDef {
+  /** Giant jungle trees scattered between the roads. */
+  giants: number;
+  /** The fossil tunnel: a colossal skeleton the road runs through, tail first, out through the jaws (control-point units). */
+  fossil: { from: number; to: number };
+  /** The park gate (control-point units). */
+  gate: number;
+  /** The ravine with the waterfall (control-point units). */
+  falls: number;
+}
+
 import type { HazardDef } from './hazardTypes';
 
 export interface TrackDef {
@@ -339,13 +354,15 @@ export interface TrackDef {
     rainbow?: RainbowDef;
     /** Palm Plaza: an indoor shopping mall (see MallDef). The scenery planner places mall props instead of trees and houses. */
     mall?: MallDef;
+    /** Thunderfoot Park: jungle giants, fossils and the park's buildings (see JungleDef). */
+    jungle?: JungleDef;
   };
   /** Colors for this track's look. */
   /**
    * `mood` (optional) picks the lighting preset in src/render/scene.ts (sun colour and height, exposure,
    * bloom, colour grade, stars...). Default 'day'.
    */
-  theme: { grass: string; offroad: string; sky: string; horizon: string; mood?: 'day' | 'dusk' | 'evening' | 'bright' | 'snow' | 'night' | 'autumn' | 'space' | 'mall' };
+  theme: { grass: string; offroad: string; sky: string; horizon: string; mood?: 'day' | 'dusk' | 'evening' | 'bright' | 'snow' | 'night' | 'autumn' | 'space' | 'mall' | 'jungle' };
 
   // ---- v2 (all optional) ----
   terrain?: TerrainDef;

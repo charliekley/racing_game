@@ -536,10 +536,12 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       p.e(HEAD_C, [0.33, 0.27, 0.3], c.P);
       // Broad snout (no nostrils: they read as a second pair of eyes), big front horn and a small second one, small round ears.
       p.e([0, 0.19, 0.28], [0.19, 0.13, 0.17], c.L, SURF.fur);
-      p.cone([0, 0.3, 0.36], 0.08, 0.2, c.S, [0.75, 0, 0], false, SURF.gloss, 0.9);
-      p.cone([0, 0.42, 0.22], 0.05, 0.12, c.S, [0.45, 0, 0], false, SURF.gloss, 0.9);
-      p.cone([0.2, 0.47, -0.04], 0.07, 0.14, c.P, [0.1, 0, -0.5], true);
-      p.cone([0.2, 0.47, -0.02], 0.04, 0.1, c.D, [0.15, 0, -0.5], true, SURF.matte);
+      p.cone([0, 0.35, 0.44], 0.088, 0.3, c.S, [0.5, 0, 0], false, SURF.gloss, 1);
+      p.e([0, 0.27, 0.4], [0.1, 0.045, 0.085], c.D, SURF.fur, [0.5, 0, 0]); // the skin fold the horn grows out of
+      p.cone([0, 0.43, 0.27], 0.055, 0.14, c.S, [0.35, 0, 0], false, SURF.gloss, 0.9);
+      // Rounded, upright trumpet ears (pointed ones made him look like a cat).
+      p.ep([0.235, 0.5, -0.05], [0.062, 0.105, 0.045], c.P, SURF.fur, [0, 0, -0.45]);
+      p.ep([0.24, 0.5, -0.018], [0.036, 0.073, 0.028], '#d99aa6', SURF.matte, [0, 0, -0.45], true);
       p.marking(HEAD_C, [.33, .27, .3], .23, .201, .034, .024, '#e58f9f');
     },
     face: (c) => ({
@@ -562,8 +564,9 @@ const SPECIES: Record<Species, SpeciesBuild> = {
     head(p, c) {
       p.e(HEAD_C, [0.32, 0.29, 0.28], c.P);
       // Big floppy ears with pink insides, flaring out sideways.
-      p.ep([0.3, 0.33, 0.0], [0.05, 0.17, 0.15], c.P, SURF.fur, [0, -0.15, -0.15]);
-      p.ep([0.315, 0.33, 0.02], [0.04, 0.13, 0.11], c.S, SURF.matte, [0, -0.15, -0.15], true);
+      // Wide discs that face forwards: from the front AND from behind the kart they are what says "elephant".
+      p.ep([0.43, 0.37, -0.03], [0.19, 0.235, 0.045], c.P, SURF.fur, [0, 0.3, -0.12]);
+      p.ep([0.435, 0.365, 0.005], [0.145, 0.185, 0.03], c.S, SURF.matte, [0, 0.3, -0.12], true);
       // Trunk: hangs from the face and curls up at the tip, with two small ivory tusks beside it.
       // Built as a chain of overlapping balls, NOT a `sweep` tube: the sweep's rings twisted at the tight
       // curl and some quads came out inside-out (backface-culled = the invisible gap). Balls can't flip.

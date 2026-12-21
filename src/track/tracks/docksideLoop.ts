@@ -216,6 +216,9 @@ export const docksideLoop: TrackDef = {
     // Up most of the time (16 s cycle: 3 s down + 2 s warning while still flat, 1.5 s rising, 8 s up, 1.5 s lowering).
     // Raised, each 5 m leaf is a kicker ramp: hit it at ~23 m/s or more, press TRICK in the air, land on the far leaf.
     { kind: 'drawbridge', from: 57, to: 60, period: 16, phase: 9, warn: 2, rise: 1.5, hold: 8, lower: 1.5, lift: 5 },
+    // Containers swinging on harbour cranes: drive round the back of the swing.
+    { kind: 'swinger', skin: 'crate', at: 19.3, period: 5.2, phase: 0 },
+    { kind: 'swinger', skin: 'crate', at: 75, period: 5.2, phase: 1.7 },
   ],
   laps: 3,
   checkpoints: 16,

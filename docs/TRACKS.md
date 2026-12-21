@@ -585,3 +585,29 @@ The clock in `src/sim/hazards/car.ts` drives the mesh, wheel rotation, collision
 ### Checks
 
 Run `npx vitest run palmPlaza` for layout, landings, rail clearance, merge lines, scenery, timetable, parking, and three-lap bot races. Set `PRINT_LAPS=1` and add `--silent=false --reporter=verbose` for race diagnostics.
+
+## Thunderfoot Park (10th track)
+
+A dinosaur reserve where the obstacles are animals (`?track=9`, last race of the Grand Prix). About 1.56 km, 17 m wide, 3 laps. Layout: `src/track/tracks/thunderfootPark.ts`, written with the turtle.
+
+### Lap
+
+Gate, then the meadow with a longneck standing OVER the road, climb and hairpin, ridge with a jump past the waterfall, a dip where a herd runs across, the ribs and jaws of a giant fossil, the rex behind its torn fence, a second longneck strolling across, and the drop home.
+
+### The dinosaurs (`src/sim/hazards/dinos.ts`, drawn by `src/render/hazards/dinoView.ts`)
+
+* `longneck`: only its feet matter. A planted foot is a tree trunk (bounce), a foot coming down flattens you, a raised foot lets you through. `mode: 'straddle'` stands over the road and stamps its feet in turn; the middle is always open. `mode: 'cross'` walks across with feet that do not slide.
+* `rex`: rears and roars for 1.5 s (a red ring shows where), then bites that spot for a moment. The far side of the road is always safe.
+* `herd`: small runners crossing one way, then back. Bumping one knocks you off line.
+
+All of them are pure functions of the race clock like every hazard, and the view draws them from the same feet and head positions the rules use. `SpineMesh` is the soft body: a tube of skin over a few spine points, re-posed every frame.
+
+### Look (`src/render/env/jungle.ts`, switched on by `scenery.jungle`)
+
+Giant trees (solid, from the scenery plan), undergrowth, fossil, gate, fences, waterfall, volcano, flying reptiles. The undergrowth casts no shadows, to save drawing it twice.
+
+## Swingers: one moving obstacle, five looks
+
+`kind: 'swinger'` (`src/sim/hazards/swinger.ts`) is one big thing moving from side to side: a crate on a crane (Dockside Loop), a bumblebee (Cloud Garden), a log on ropes (Autumn Speedway), a snail (Mushroom Valley), a star (Rainbow Route). It bounces you off without a spin-out. To add one: a line in the track's `hazards` with `at`, `skin`, `period`, `phase` and optionally `span`. For a new look add a skin in `BODY` and a model in `src/render/hazards/swingerView.ts`.
+
+Tests for both: `src/sim/hazards/dinos.test.ts`.

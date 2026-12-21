@@ -31,7 +31,9 @@ function timeTo(track: Track, difficulty: Difficulty, hitAt: number | null, dist
 }
 
 describe('jumble hurts bots', () => {
-  const tracks = TRACKS.slice(0, 4).map((def) => new Track(def));
+  // Without the moving obstacles that sweep the road: whether a bot meets one on its way depends on when it gets there,
+  // so a late (jumbled) bot can win or lose time that has nothing to do with the jumble.
+  const tracks = TRACKS.slice(0, 4).map((def) => new Track({ ...def, hazards: def.hazards?.filter((h) => h.kind !== 'swinger') }));
   const HIT_TIMES = [6, 10, 14];
 
   /** Average seconds lost, over several tracks and hit moments, compared with the same bot left alone. */

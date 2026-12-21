@@ -335,6 +335,11 @@ export const rainbowRoute: TrackDef = {
     { at: at('jump2'), length: 10, height: 1.4, gap: JUMP2_GAP, gapKind: 'void', shape: 'kicker' },
   ],
   boostPads,
+  hazards: [
+    // Spinning stars gliding from edge to edge.
+    { kind: 'swinger', skin: 'star', at: 24.5, period: 6.5, phase: 0, span: 7 },
+    { kind: 'swinger', skin: 'star', at: 103.8, period: 6.5, phase: 3, span: 7 },
+  ],
   laps: 3,
   checkpoints: 11, // (even spacing, ~153 m: no checkpoint lies on a ramp, in a jump gap or within 50 m before one; the jump after the star tunnel respawns before the tunnel)
   itemRowSpacing: 240,

@@ -110,7 +110,7 @@ export function addCourseGates(track: Track, batches: Batches): void {
  * +X, while the track's lateral axis points along local -X. */
 export function addApexBoards(track: Track, batches: Batches) {
   const sector = SECTORS[track.def.name];
-  if (!sector && track.def.name !== 'Midnight Midway') return;
+  if (!sector && track.def.name !== 'Midnight Midway' && !track.def.scenery.jungle) return;
   const marked: number[] = [];
   const box = new THREE.BoxGeometry();
   const bends = track.samples.filter(p => Math.abs(p.curvature) > 1/43)
@@ -125,7 +125,7 @@ export function addApexBoards(track: Track, batches: Batches) {
     const place = (x:number,y:number,z:number,w:number,h:number,d:number,c:string,angle=0,lit=false) =>
       (lit ? batches.glow : batches.solid).add(box,base.clone().multiply(matrix(x,y,z,w,h,d,0,0,angle)),new THREE.Color(c));
     for (const side of [-1,1]) place(side*1.95,-2.6,0,.22,5,.23,'#323446');
-    place(0,0,0,5.6,2.45,.32,sector?.trim ?? '#ff408d',0,true);
+    place(0,0,0,5.6,2.45,.32,sector?.trim ?? (track.def.scenery.jungle ? '#ffb03a' : '#ff408d'),0,true);
     place(0,0,-.18,5.39,2.24,.14,'#191735');
     for (const x of [-1.55,0,1.55]) for (const half of [-1,1])
       place(x,.39*half,-.29,1.28,.39,.09,'#fff3b0',-dir*half*.85,true);

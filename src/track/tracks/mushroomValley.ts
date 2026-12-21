@@ -357,6 +357,12 @@ export const mushroomValley: TrackDef = {
     { at: at('cliffRun') - 0.4, offset: 0, length: 8, width: 5 }, // speed for the cliff (boosted karts land fine too)
     { at: at('cliffLand') + 0.6, offset: 0, length: 8, width: 5 }, // ...and a boost for the run home
   ],
+  hazards: [
+    // Giant snails out for a stroll: slow, but in no hurry to let you pass.
+    { kind: 'swinger', skin: 'snail', at: 19, period: 15, phase: 0 },
+    { kind: 'swinger', skin: 'snail', at: 43.4, period: 15, phase: 5 },
+    { kind: 'swinger', skin: 'snail', at: 97, period: 15, phase: 9 },
+  ],
   laps: 3,
   checkpoints: 20,
   itemRowSpacing: 260, // six rows of boxes (half the old twelve): one shortly after every crossing

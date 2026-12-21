@@ -17,6 +17,8 @@ import { RollerView } from './rollerView';
 import { BeetleView } from './beetleView';
 import { EscalatorView } from './escalatorView';
 import { CarView } from './carView';
+import { DinoView } from './dinoView';
+import { SwingerView } from './swingerView';
 
 export class HazardViews {
   private readonly geysers: GeyserView | null;
@@ -26,6 +28,8 @@ export class HazardViews {
   private readonly beetles: BeetleView | null;
   private readonly escalators: EscalatorView | null;
   private readonly cars: CarView | null;
+  private readonly dinos: DinoView | null;
+  private readonly swingers: SwingerView | null;
   private lastTime = Number.NaN;
 
   constructor(
@@ -48,6 +52,10 @@ export class HazardViews {
     this.escalators = escalators.length > 0 ? new EscalatorView(scene, escalators, quality) : null;
     const cars = ofKind('car');
     this.cars = cars.length > 0 ? new CarView(scene, cars, quality) : null;
+    const dinos = system.list.filter((h) => h.kind === 'longneck' || h.kind === 'rex' || h.kind === 'herd');
+    this.dinos = dinos.length > 0 ? new DinoView(scene, dinos) : null;
+    const swingers = ofKind('swinger');
+    this.swingers = swingers.length > 0 ? new SwingerView(scene, swingers) : null;
   }
 
   /** Pose everything at race time `time` (s). `focus` = positions of the karts the cameras follow (culls particles far away). */
@@ -61,6 +69,8 @@ export class HazardViews {
     this.beetles?.update(time);
     this.escalators?.update(time, focus);
     this.cars?.update(time);
+    this.dinos?.update(time, focus);
+    this.swingers?.update(time);
   }
 
   setQuality(q: QualitySettings): void {
@@ -81,5 +91,7 @@ export class HazardViews {
     this.beetles?.dispose();
     this.escalators?.dispose();
     this.cars?.dispose();
+    this.dinos?.dispose();
+    this.swingers?.dispose();
   }
 }

@@ -11,8 +11,10 @@
 import * as THREE from 'three';
 import { Track } from '../sim/track';
 import type { TrackDef } from '../track';
+import { HazardSystem } from '../sim/hazards/system';
 import { disposeObject } from './dispose';
-import { applyTheme, createScene, followWithSun, TONE_MAPPING } from './scene';
+import { HazardViews } from './hazards/hazardViews';
+import { applyTheme, createScene, DEFAULT_QUALITY, followWithSun, TONE_MAPPING } from './scene';
 import { TrackView } from './trackView';
 
 /** Picture size in CSS pixels (the 3D render is 2x this, then scaled down = free anti-aliasing). */
@@ -43,6 +45,8 @@ const VIEWS: Record<string, Partial<ShotView>> = {
   // The ribbon from far above and beside the start run, with the planet below and the fork ahead.
   // The atrium from above and beside the escalators: both lanes, the guide robot, the glass roof and the shop walls.
   'Palm Plaza': { at: 0.285, ahead: 30, back: 34, side: 4, up: 13, fov: 62 },
+  // The longneck standing over the road, seen from the road before it.
+  'Thunderfoot Park': { at: 0.187, ahead: 0, back: 34, side: 5, up: 5, fov: 60 },
   'Midnight Midway': { at: 0.015, ahead: 32, back: 38, side: 5, up: 10, fov: 65 },
   'Rainbow Route': { at: 0.12, ahead: 0, back: 60, side: -190, up: 110, fov: 48 },
 };
@@ -60,6 +64,8 @@ export class TrackShooter {
     const view = new TrackView(track);
     view.update(1.5); // freeze the animated bits (flags, boost arrows) at a pleasant moment
     scene.add(view.group);
+    // The dinosaurs, crates, snails... are the best reason to pick a track: show them too (they are freed with the scene).
+    if (def.hazards?.length) new HazardViews(scene, new HazardSystem(track), DEFAULT_QUALITY).update(1.5);
 
     // Camera: look at a point of the road, from behind-right and above.
     const v: ShotView = { ...DEFAULT_VIEW, ...VIEWS[def.name] };

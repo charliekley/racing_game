@@ -153,7 +153,7 @@ export function applySceneQuality(scene: THREE.Scene, sun: THREE.DirectionalLigh
 // Looks: the mood of each track
 // ---------------------------------------------------------------------------
 
-export type Mood = 'day' | 'dusk' | 'evening' | 'bright' | 'snow' | 'night' | 'autumn' | 'space' | 'mall';
+export type Mood = 'day' | 'dusk' | 'evening' | 'bright' | 'snow' | 'night' | 'autumn' | 'space' | 'mall' | 'jungle';
 
 /** Everything that gives a track its lighting mood. All colours are CSS strings. */
 export interface Look {
@@ -240,6 +240,12 @@ const LOOKS: Record<Mood, Look> = {
     sunColor: '#ffe2b4', sunIntensity: 2.7, sunAzimuth: 30, sunElevation: 62, hemiIntensity: 0.5, envIntensity: 0.55,
     exposure: 0.96, fogNear: 150, fogFar: 520, bloom: 0.42, bloomThreshold: 1.0, saturation: 1.3, contrast: 1.16,
     tint: '#fff2e0', vignette: 0.3, stars: 0, aurora: 0, cloudCover: 0.1,
+  },
+  // Thunderfoot Park: late sun through a humid canopy. Pale green mist close in, so giants loom out of it; deep greens, gold light.
+  jungle: {
+    sunColor: '#ffe3a6', sunIntensity: 3.3, sunAzimuth: 140, sunElevation: 36, hemiIntensity: 0.95, envIntensity: 0.8,
+    exposure: 1.08, fogNear: 70, fogFar: 430, bloom: 0.38, bloomThreshold: 0.95, saturation: 1.22, contrast: 1.1,
+    tint: '#fffbea', vignette: 0.3, stars: 0, aurora: 0, cloudCover: 0.55,
   },
   // Midnight Midway: stars, aurora and a cool moon-ish light.
   night: {

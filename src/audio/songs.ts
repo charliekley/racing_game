@@ -79,6 +79,12 @@ const plaza = score(124,41,'dorian','sawtooth','disco',[0,3,0,3,2,6,3,4, 6,2,0,3
   '. 2 4 . 6 - . 4','3 . 1 . . 3 6 8','7 - . 5 . 3 5 .','4 . 6 . 8 - . .',
 ],['6 - 3 . 1 - . .','4 - 2 . 6 - . .','7 - 4 . 2 - . .','3 5 7 . 5 - . .']);
 
+// Thunderfoot Park: a low, stomping minor riff over a broken beat, opening out into big major-ish answers.
+const jungle = score(112, 36, 'dorian', 'sawtooth', 'break', [0,0,3,6,0,5,3,4, 2,3,5,6], [
+  '0 . 0 3 - 2 0 .','4 - . 3 2 . 0 -1','3 . 3 5 - 7 . 5','6 - 4 . 3 - 1 .',
+  '0 . 0 4 - 7 4 .','9 - 8 . 7 - 5 .','3 5 . 7 9 - 7 5','4 - 2 . -1 - . .',
+], ['2 - - 4 - - 6 .','7 - - 5 - 3 . .','5 - - 7 - - 9 .','8 - 6 - 4 - . -1']);
+
 const lobby = score(101,36,'major','triangle','half',[3,2,1,0,3,2,1,4, 5,2,3,4],[
   '5 - . 7 . 5 3 .','4 - - . 2 . . .','3 . 5 - . 3 1 .','2 - . 0 - . . .',
   '5 - . 7 . 9 7 .','6 - - . 4 - 2 .','3 . 5 . 3 - 1 .','4 - - . . . 1 2',
@@ -89,9 +95,9 @@ const results = score(92,39,'mixolydian','sine','half',[0,6,3,0,5,6,3,0, 3,2,1,0
   '5 - 7 9 - . 7 .','6 - - . 3 1 - .','5 . 3 - 1 . 2 .','0 - - - . . . .',
 ],['7 - . 5 . 3 - .','6 - . 4 . 2 - .','5 - . 3 . 1 - .','4 - . 2 0 - . .']);
 
-export type MusicId = 'lobby' | 'results' | 'ember' | 'dockside' | 'cloud' | 'summit' | 'autumn' | 'mushroom' | 'rainbow' | 'plaza' | 'midway';
+export type MusicId = 'lobby' | 'results' | 'ember' | 'dockside' | 'cloud' | 'summit' | 'autumn' | 'mushroom' | 'rainbow' | 'plaza' | 'midway' | 'jungle';
 
-export const SONGS: Record<MusicId, Song> = { lobby, results, ember, dockside, cloud, summit, autumn, mushroom, rainbow, plaza, midway };
+export const SONGS: Record<MusicId, Song> = { lobby, results, ember, dockside, cloud, summit, autumn, mushroom, rainbow, plaza, midway, jungle };
 
 /** Track name (from src/track) -> its tune. Unknown (dev) tracks get a default by index. */
 const BY_TRACK_NAME: Record<string, MusicId> = {
@@ -104,8 +110,9 @@ const BY_TRACK_NAME: Record<string, MusicId> = {
   'Rainbow Route': 'rainbow',
   'Palm Plaza': 'plaza',
   'Midnight Midway': 'midway',
+  'Thunderfoot Park': 'jungle',
 };
-const RACE_TUNES: MusicId[] = ['ember', 'dockside', 'cloud', 'summit', 'autumn', 'mushroom', 'rainbow', 'plaza', 'midway'];
+const RACE_TUNES: MusicId[] = ['ember', 'dockside', 'cloud', 'summit', 'autumn', 'mushroom', 'rainbow', 'plaza', 'midway', 'jungle'];
 
 export function musicForTrack(name: string, index = 0): MusicId {
   return BY_TRACK_NAME[name] ?? RACE_TUNES[Math.abs(index) % RACE_TUNES.length];
