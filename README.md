@@ -236,6 +236,14 @@ Everything is mouse-clickable; players only use their phones.
 
 Shortcuts for testing (these still use the keyboard: **A/D** steer, **W** gas, **S** brake, **Space** drift, **E** item, **R** trick): **`/host/?drive`** skips the lobby and races immediately; **`/host/?drive=4`** adds 3 computer drivers with their own views, for instant 4-way split-screen (`=2`, `=3` work too); `?track=5`, `?mode=gp` / `?mode=loser`, `?racers=12`, `?selectdemo=4` (fake players walking the pick screens).
 
+### A friend far away (remote screen)
+
+Phones already work across the internet, but a friend in another city cannot see your TV. They open **`/screen/`** on their
+own laptop (or a link like `/screen/?room=ABCD`), type the room code and pick who is driving there (one or two players).
+They then get their own view of the race, drawn by their own computer. It follows the host from race to race and
+reconnects by itself. Move the mouse for *Change player*, *Sound* and *Full screen*. How it works:
+[Architecture](docs/ARCHITECTURE.md#remote-screen).
+
 ### Advanced driving
 
 * **Slipstream.** Tuck in 3 to 14 m behind another kart, roughly in its line, at speed. Pale wind streaks

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tilt Kart – Remote screen</title>
+  </head>
+  <body>
+    <!-- The race, drawn by src/host/game.ts from what the host sends. -->
+    <div id="game" class="game hidden"></div>
+
+    <!-- One panel at a time (src/screen/main.ts decides which). -->
+    <form id="panel-code" class="panel hidden">
+      <h1>Watch from here</h1>
+      <p>Type the room code from the other screen.</p>
+      <input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Room code" />
+      <button type="submit" class="main">Connect</button>
+      <p id="code-error" class="error" role="alert"></p>
+    </form>
+
+    <section id="panel-pick" class="panel hidden">
+      <h1>Who is driving here?</h1>
+      <div id="pick-list" class="pick-list"></div>
+      <p id="pick-hint"></p>
+      <button id="pick-done" type="button" class="main">Watch</button>
+    </section>
+
+    <section id="panel-wait" class="panel hidden">
+      <h1 id="wait-title"></h1>
+      <p id="wait-note"></p>
+      <button id="wait-change" type="button">Change player</button>
+    </section>
+
+    <section id="panel-results" class="panel results-panel hidden">
+      <h1 id="results-title"></h1>
+      <div class="tables">
+        <table id="results-rows"></table>
+        <table id="results-standings"></table>
+      </div>
+      <p>Waiting for the next race</p>
+    </section>
+
+    <div id="paused" class="paused hidden">Paused</div>
+    <div id="note" class="note hidden" role="status"></div>
+
+    <!-- Shown for a moment when the mouse moves. -->
+    <div id="bar" class="bar">
+      <button id="bar-player" type="button">Change player</button>
+      <button id="bar-sound" type="button"></button>
+      <button id="bar-full" type="button">Full screen</button>
+    </div>
+    <script type="module" src="../src/screen/main.ts"></script>
+  </body>
+</html>

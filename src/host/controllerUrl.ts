@@ -9,6 +9,15 @@
  *   ?controllerOrigin=https://x.trycloudflare.com   use a tunnel URL
  */
 export function controllerUrl(room: string, loc: Location = location): string {
+  return pageUrl('controller', room, loc);
+}
+
+/** The link for a friend far away: this site's /screen/ page, which shows their view of the race on their own computer. */
+export function screenUrl(room: string, loc: Location = location): string {
+  return pageUrl('screen', room, loc);
+}
+
+function pageUrl(page: 'controller' | 'screen', room: string, loc: Location): string {
   const params = new URLSearchParams(loc.search);
   let origin = loc.origin;
   const override = params.get('controllerOrigin');
@@ -19,5 +28,5 @@ export function controllerUrl(room: string, loc: Location = location): string {
     const ip = params.get('lan') ?? __DEV_LAN_HOSTS__[0];
     if (ip) origin = `${loc.protocol}//${ip}${loc.port ? `:${loc.port}` : ''}`;
   }
-  return `${origin}${import.meta.env.BASE_URL}controller/?room=${encodeURIComponent(room)}`;
+  return `${origin}${import.meta.env.BASE_URL}${page}/?room=${encodeURIComponent(room)}`;
 }
