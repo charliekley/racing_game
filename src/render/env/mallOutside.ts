@@ -15,7 +15,7 @@ import type { Track } from '../../sim/track';
 import { fromArrays, latheGeo, matrix, merge, paint, tubeGeo } from './geo';
 import { boxPart } from './parts';
 import { rand } from './mallStyle';
-import { C, farPalmGeometry, instanceCells, Kit, kiosk, parasol, roadGuard, Shoppers, tint, ViewZone, type KitMaterials, type Stroll } from './mallKit';
+import { C, flowerBed, farPalmGeometry, instanceCells, Kit, kiosk, parasol, roadGuard, Shoppers, tint, ViewZone, type KitMaterials, type Stroll } from './mallKit';
 
 /** The waterline (m) and where the sea wall runs (z). */
 const SEA = -1.1;
@@ -300,6 +300,8 @@ export interface OutsideOptions {
   /** Bright falling water. */
   stream: THREE.Material;
   paving: THREE.Material;
+  /** The detailed palm without its planter, for the trees close to the road. */
+  palm: { geo: THREE.BufferGeometry; mat: THREE.Material };
   /** Height of the mall's roof (m). */
   roofY: number;
 }
@@ -477,6 +479,23 @@ export class MallOutside {
     streams.name = 'streams';
     this.group.add(streams);
 
+    // ---- Planting on the plaza itself: beds and lawns that break up the paving on both sides of the road ---------------------------------
+    // Round beds, most with a palm, in loose rows that follow the road; a second fountain court inside the ramp's bend.
+    const accents = [C.coral, C.teal, C.lemon, C.pink];
+    const plaza: [number, number, number][] = [
+      [-84, 33, 4.5], [-54, 31, 4], [-28, 28, 5], [2, 27, 4], [34, 29, 5], [84, 32, 4.5], [112, 30, 5], [134, 36, 4],
+      [-98, -25, 4.5], [-72, -23, 4], [-46, -25, 4.5], [-6, -25, 4.5], [20, -24, 4], [62, -24, 5], [84, -40, 5], [112, -38, 6], [134, -48, 5], [100, -62, 5], [74, -66, 4.5],
+      [-178, -98, 4.5], [-179, -72, 4], [-178, -46, 4.5], [-176, -20, 5], [-168, 8, 5], [-150, 28, 5], [-120, 30, 5], [-172, 34, 4.5],
+      [-138, -96, 4.5], [-136, -56, 4.5], [-122, -30, 4.5],
+    ];
+    plaza.forEach(([x, z, r], k) => {
+      if (blocks(x, z, r, 0, 2, 3)) return;
+      // A lawn round every bed, flush with the paving, so it reads as a garden and not as a row of pots.
+      near.add(new THREE.CircleGeometry(r + 3.2, 20).rotateX(-Math.PI / 2).scale(1.5, 1, 1).translate(x, 0, z), k % 2 ? '#8cc95a' : '#79ba50');
+      flowerBed(near, x, 0, z, r, accents[k % 4]);
+      if (!blocks(x, z, 5.5, 0, 12)) palm(x, 0.6, z, 1.15 + (k % 3) * 0.2);
+    });
+
     // ---- The boardwalk along the bay: planks, a railing, lamps, stalls, parasols, the pier --------------------------------------
     for (let k = 0; k < 6; k++) near.box(-20, -0.02, 50 + k * 2, 338, 0.06 + (k % 2) * 0.01, 1.92, k % 2 ? '#cf9f69' : '#bd8a55');
     near.box(-20, -3, QUAY, 340, 3.3, 1, C.cream);
@@ -489,7 +508,6 @@ export class MallOutside {
       near.add(new THREE.SphereGeometry(0.5, 7, 5).translate(x, 5.3, 49.4), '#fff0c4', undefined, 1.6);
       palm(x + 13, 0, 47.6, 1.2);
     }
-    const accents = [C.coral, C.teal, C.lemon, C.pink];
     [-96, -66, -8, 20, 74, 106].forEach((x, k) => kiosk(near, x, 0, 39.5 + (k % 2) * 2, accents[k % 4]));
     for (let k = 0; k < 13; k++) {
       const x = -86 + k * 16.5;
@@ -569,9 +587,12 @@ export class MallOutside {
     }
     this.blimp = new THREE.Mesh(blimpGeometry(), mats.solid);
     this.people = new Shoppers(strolls, mats.solid);
-    const palmMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+    // Trees on the plaza get the detailed model up close; those on the hills and the roof never come near.
+    const onPlaza = ([m]: [THREE.Matrix4, THREE.Color?]) => m.elements[13] < 9 && m.elements[12] > CORE.x0 - 16 && m.elements[12] < 152 && m.elements[14] > -112;
+    const farPalm = farPalmGeometry();
     ground.put(near.build(mats, 'near'), this.people.mesh, this.trains, this.boats);
-    this.group.add(far.build(mats, 'far'), ground, this.blimp, ...instanceCells(farPalmGeometry(), null, palmMat, palms, { cell: 420, swap: 0, reach: 330 }));
+    this.group.add(far.build(mats, 'far'), ground, this.blimp, ...instanceCells(o.palm.geo, farPalm, o.palm.mat, palms.filter(onPlaza), { cell: 140, swap: 45, reach: 330 }),
+      ...instanceCells(farPalm, null, o.palm.mat, palms.filter((p) => !onPlaza(p)), { cell: 420, swap: 0, reach: 330 }));
     this.update(0);
   }
 

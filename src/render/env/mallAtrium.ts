@@ -20,7 +20,7 @@ import { fromArrays, matrix, merge, paint } from './geo';
 import { boxPart } from './parts';
 import type { WallPoint } from './mallShell';
 import { rand } from './mallStyle';
-import { C, flowerBed, instanceCells, Kit, kiosk, parasol, roadGuard, Shoppers, tint, trailing, ViewZone, type KitMaterials, type Stroll } from './mallKit';
+import { C, flowerBed, instanceCells, Kit, kiosk, parasol, roadGuard, seesDeepInside, Shoppers, tint, trailing, ViewZone, type KitMaterials, type Stroll } from './mallKit';
 
 /** Middle of the atrium tower. */
 export const TOWER = { x: 225, z: -160 };
@@ -433,8 +433,10 @@ export class MallAtrium {
     this.fish = new THREE.InstancedMesh(fishGeometry(), mats.solid, 26);
     for (let k = 0; k < 26; k++) this.fish.setColorAt(k, tint(['#ffb347', '#ff7f6e', '#fff1c9', '#8fe8dd'][k % 4]));
     this.fish.frustumCulled = false;
-    inside.put(kit.build(mats, 'hall'), edge.build(mats, 'edge'), arcade, pools, ...palms, this.fish, this.people.mesh, this.swirl, ...this.lifts);
-    this.group.add(inside, shell.build(mats, 'dome'));
+    inside.put(edge.build(mats, 'edge'));
+    const deep = new ViewZone(seesDeepInside);
+    deep.put(kit.build(mats, 'hall'), arcade, pools, ...palms, this.fish, this.people.mesh, this.swirl, ...this.lifts);
+    this.group.add(inside, deep, shell.build(mats, 'dome'));
     this.update(0);
   }
 

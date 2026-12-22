@@ -165,6 +165,12 @@ export class ViewZone extends THREE.LOD {
   }
 }
 
+/**
+ * Can a camera at (x, z) see the depths of the mall (the garden, the spiral, the tower)? Only from inside, or on the deck
+ * looking back through the exit: from the plaza the doors show nothing but the upper floor, straight ahead.
+ */
+export const seesDeepInside = (x: number, _y: number, z: number): boolean => (x > 78 && (z < -78 || x > 115)) || (x > 10 && z < -100 && z > -200);
+
 /** One map cell of `instanceCells`: the detailed model close by, the cheap one further off, nothing beyond `reach`. */
 class InstanceCell extends THREE.LOD {
   private readonly centre = new THREE.Vector3();

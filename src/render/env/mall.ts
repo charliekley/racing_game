@@ -17,9 +17,11 @@
  *   - the GARDEN: lawns with stone edging and hedges, flower beds, grass patches on the road, the FOUNTAIN (a round water
  *     surface in a rim, two tiered stone fountains with jets and a spray of droplets).
  *   - the PARKING DECK: bays, parapets, hedges, lamp posts, striped crossing bays, parked cars of three
- *     body shapes, the city behind.
+ *     body shapes.
+ *   - the SURROUNDINGS: mallOutside.ts (hills, bay, town, plaza garden, monorail) and mallAtrium.ts (tower, galleries, feature walls).
  *
- * Cost: about 40 draw calls (instancing for palms, columns, cars, lamps, bulbs, planters; static ribbons merged per material).
+ * Cost: 25 to 75 draw calls per view (instancing for repeated things, static shapes merged per material, groups hidden from the
+ * cameras that cannot see them; see mallKit.ts).
  * The escalators and the guide robot are drawn by render/hazards/escalatorView.ts, the moving cars by carView.ts.
  */
 import * as THREE from 'three';
@@ -35,7 +37,7 @@ import { noise3 } from './noise';
 import type { RibbonTools } from './rainbow';
 import { buildShell, SHOP_ZONE } from './mallShell';
 import { MallAtrium } from './mallAtrium';
-import { farPalmGeometry, instanceCells, ViewZone, type KitMaterials } from './mallKit';
+import { farPalmGeometry, instanceCells, seesDeepInside, ViewZone, type KitMaterials } from './mallKit';
 import { MallOutside } from './mallOutside';
 import { awningAtlas, canvas, displayAtlas, hedgeTexture, PALETTE, promenadeTexture, rand, tex, waterTexture, windowTexture } from './mallStyle';
 
@@ -416,13 +418,14 @@ export const CAR_COLORS = ['#e63946', '#1d6fd1', '#f4d35e', '#ffffff', '#2a9d8f'
 
 /**
  * A palm in a round white planter (planter radius ~1.3 m, palm ~7 m tall), facing any way. Pinnate fronds: a curved midrib with
- * a pair of narrow leaflets at each station, drooping towards the tip (single triangles, drawn double-sided).
+ * a pair of narrow leaflets at each station, drooping towards the tip (single triangles, drawn double-sided). `planter` =
+ * false: the bare tree, for the beds and terraces outside.
  */
-function palmGeometry(): THREE.BufferGeometry {
+function palmGeometry(planter = true): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(paint(latheGeo([[0, 0], [1.3, 0], [1.35, 0.9], [1.2, 0.95], [1.0, 0.85], [0, 0.85]], 10), (p) => (p.y > 0.8 && Math.hypot(p.x, p.z) < 1.15 ? _c.set('#6b4a2f') : _c.set('#f1ede4'))));
+  if (planter) parts.push(paint(latheGeo([[0, 0], [1.3, 0], [1.35, 0.9], [1.2, 0.95], [1.0, 0.85], [0, 0.85]], 10), (p) => (p.y > 0.8 && Math.hypot(p.x, p.z) < 1.15 ? _c.set('#6b4a2f') : _c.set('#f1ede4'))));
   // Trunk: a gently curved tube with ring bands.
-  const path = [new THREE.Vector3(0, 0.8, 0), new THREE.Vector3(0.15, 2.6, 0.05), new THREE.Vector3(0.45, 4.6, 0.1), new THREE.Vector3(0.8, 6.4, 0.15)];
+  const path = [new THREE.Vector3(0, planter ? 0.8 : 0, 0), new THREE.Vector3(0.15, 2.6, 0.05), new THREE.Vector3(0.45, 4.6, 0.1), new THREE.Vector3(0.8, 6.4, 0.15)];
   parts.push(paint(tubeGeo(path, [0.3, 0.26, 0.22, 0.2], 7), (p) => _c.set('#8a6a46').multiplyScalar(0.8 + 0.25 * (Math.sin(p.y * 9) > 0 ? 1 : 0))));
   const top = path[path.length - 1];
   const STATIONS = 5;
@@ -583,6 +586,9 @@ export class MallView {
       this.group.add(mesh);
       return mesh;
     };
+    /** The garden, its shops and the spiral: skipped for the cameras on the plaza, where the walls hide them. */
+    const deep = new ViewZone(seesDeepInside);
+    this.group.add(deep);
     const glowParts: THREE.BufferGeometry[] = []; // HDR vertex colours, drawn unlit (they bloom)
     /** Static ribbons and faces, merged into one mesh per material at the end (draw calls). */
     const batch = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -715,7 +721,7 @@ export class MallView {
       cx /= pts.length;
       cz /= pts.length;
       const colMat = new THREE.MeshStandardMaterial({ color: '#1fb6a6', roughness: 0.25, metalness: 0.35 });
-      add(new THREE.CylinderGeometry(3.2, 3.6, roofY, 24, 1).translate(cx, roofY / 2, cz), colMat, true);
+      deep.put(add(new THREE.CylinderGeometry(3.2, 3.6, roofY, 24, 1).translate(cx, roofY / 2, cz), colMat, true));
       // Two staggered whorls of folded petals orbit the column. The whole
       // installation stays inside the planter island, well off the ribbon.
       this.crown.position.set(cx, 15.5, cz);
@@ -729,12 +735,12 @@ export class MallView {
         petals.push(paint(petal.deleteAttribute('uv'), () => tint));
       }
       this.crown.add(new THREE.Mesh(merge(petals), new THREE.MeshStandardMaterial({vertexColors: true, roughness: .33})));
-      this.group.add(this.crown);
+      deep.put(this.crown);
       // Gold rings up the column and a round planter of palms at its foot.
       const rings: THREE.BufferGeometry[] = [];
       for (let y = 3; y < roofY; y += 5.5) rings.push(new THREE.TorusGeometry(3.45, 0.18, 6, 32).rotateX(Math.PI / 2).translate(cx, y, cz));
-      add(mergeGeometries(rings)!, new THREE.MeshStandardMaterial({ color: '#f2c230', roughness: 0.3, metalness: 0.8 }));
-      add(new THREE.CylinderGeometry(9, 9.4, 0.9, 32, 1).translate(cx, 0.45, cz), new THREE.MeshStandardMaterial({ color: '#f4efe4', roughness: 0.5 }), true);
+      deep.put(add(mergeGeometries(rings)!, new THREE.MeshStandardMaterial({ color: '#f2c230', roughness: 0.3, metalness: 0.8 })));
+      deep.put(add(new THREE.CylinderGeometry(9, 9.4, 0.9, 32, 1).translate(cx, 0.45, cz), new THREE.MeshStandardMaterial({ color: '#f4efe4', roughness: 0.5 }), true));
       const list: [THREE.Matrix4][] = [];
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2;
@@ -752,7 +758,7 @@ export class MallView {
           pillars.push(new THREE.CylinderGeometry(0.45, 0.5, p.y - 1.2, 10, 1).translate(x, (p.y - 1.2) / 2, z));
         }
       });
-      if (pillars.length) add(mergeGeometries(pillars)!, new THREE.MeshStandardMaterial({ color: '#f5f3ee', roughness: 0.4 }), true);
+      if (pillars.length) deep.put(add(mergeGeometries(pillars)!, new THREE.MeshStandardMaterial({ color: '#f5f3ee', roughness: 0.4 }), true));
     }
 
     // ---- Parking deck: asphalt with bays on a slab (walls to the ground), parked cars, lamps, crossing stripes -------------
@@ -976,9 +982,9 @@ export class MallView {
         shopIndex++;
       }
     }
-    if (shopParts.length) add(merge(shopParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), true);
-    if (windows.length) add(mergeGeometries(windows)!, new THREE.MeshBasicMaterial({ map: displays.map, color: new THREE.Color(1.08, 1.04, 0.98) }));
-    if (awningQuads.length) add(mergeGeometries(awningQuads)!, new THREE.MeshStandardMaterial({ map: awnings.map, roughness: 0.8, side: THREE.DoubleSide }), true);
+    if (shopParts.length) deep.put(add(merge(shopParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), true));
+    if (windows.length) deep.put(add(mergeGeometries(windows)!, new THREE.MeshBasicMaterial({ map: displays.map, color: new THREE.Color(1.08, 1.04, 0.98) })));
+    if (awningQuads.length) deep.put(add(mergeGeometries(awningQuads)!, new THREE.MeshStandardMaterial({ map: awnings.map, roughness: 0.8, side: THREE.DoubleSide }), true));
 
     // Columns: along the outer edges of the upper-floor slabs, up to the roof (posters on the side facing the road).
     const colPos: [number, number, number, number][] = [];
@@ -1102,7 +1108,7 @@ export class MallView {
     // The ripples tile every 4 m.
     const wuv = water.geometry.getAttribute('uv') as THREE.BufferAttribute;
     for (let k = 0; k < wuv.count; k++) wuv.setXY(k, (wuv.getX(k) - 0.5) * (2 * poolR) / 4, (wuv.getY(k) - 0.5) * (2 * poolR) / 4);
-    this.group.add(water);
+    deep.put(water);
     // A paved ring and a stone rim (the road passes through both).
     const rimParts: THREE.BufferGeometry[] = [];
     for (let k = 0; k < 56; k++) {
@@ -1115,7 +1121,7 @@ export class MallView {
       rimParts.push(boxPart(x, mid.y + 0.45, z, 1.7, 0.9, seg, new THREE.Color('#f4efe4'), -a));
       rimParts.push(boxPart(x, mid.y + 0.95, z, 2.0, 0.12, seg + 0.1, new THREE.Color('#d9d1c0'), -a, 1));
     }
-    if (rimParts.length) add(merge(rimParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), true);
+    if (rimParts.length) deep.put(add(merge(rimParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), true));
     // Two tiered fountains flank the road at the pool, each with a jet column and a spray of droplets.
     const fount = fountainGeometry();
     const jetGeo = new THREE.CylinderGeometry(0.1, 0.3, 1, 8, 1, true).translate(0, 0.5, 0);
@@ -1129,15 +1135,15 @@ export class MallView {
       this.sprayTops.push(new THREE.Vector3(p.x, mid.y + fount.top, p.z));
       for (let k = 0; k < SPRAY; k++) this.sprayLaunch.push([spraySeed() * Math.PI * 2, 0.6 + spraySeed() * 1.8, 5.5 + spraySeed() * 2.2, k / SPRAY]);
     }
-    add(merge(fountParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.05 }), true);
+    deep.put(add(merge(fountParts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.05 }), true));
     this.jets = new THREE.Mesh(mergeGeometries(jetParts)!, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 1.8, 2.2), transparent: true, opacity: 0.5, depthWrite: false }));
     this.jets.userData.tops = this.sprayTops;
-    this.group.add(this.jets);
+    deep.put(this.jets);
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.sprayLaunch.length * 3), 3).setUsage(THREE.DynamicDrawUsage));
     this.spray = new THREE.Points(sg, new THREE.PointsMaterial({ color: new THREE.Color(1.5, 1.9, 2.3), size: 0.32, transparent: true, opacity: 0.85, depthWrite: false }));
     this.spray.frustumCulled = false;
-    this.group.add(this.spray);
+    deep.put(this.spray);
 
     // Flower beds on the lawns, away from the palms and the fountain.
     {
@@ -1155,7 +1161,7 @@ export class MallView {
           list.push([matrix(x, p.y, z, 1, 1, 1, i), new THREE.Color(k, k, k)]);
         }
       });
-      if (list.length) instances(bedGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list);
+      if (list.length) deep.put(instances(bedGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }), list));
     }
 
     // The batched ribbons and faces: one mesh per material.
@@ -1179,6 +1185,7 @@ export class MallView {
       track, mats: kitMats, roofY,
       water: new THREE.MeshStandardMaterial({ map: this.water, color: '#6fd3e6', roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide }),
       stream,
+      palm: { geo: palmGeometry(false), mat: palmMat },
       paving: new THREE.MeshStandardMaterial({ map: promenadeTexture(), roughness: 0.6 }),
     });
     this.atrium = new MallAtrium({

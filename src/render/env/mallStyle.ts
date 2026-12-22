@@ -189,7 +189,7 @@ export function promenadeTexture(): THREE.CanvasTexture {
     g.fillStyle = k < 0.5 ? `rgba(190,150,105,${0.05 + k * 0.2})` : `rgba(255,250,235,${(k - 0.5) * 0.5})`;
     g.fillRect(i * 32 + (j % 2) * 16, j * 32, 31, 31);
   }
-  for (const [y0, color, width] of [[128, '#d99a78', 44], [384, '#7fb9ab', 44]] as const) {
+  for (const [y0, color, width] of [[128, 'rgba(217,154,120,0.7)', 40], [384, 'rgba(127,185,171,0.75)', 40]] as const) {
     g.strokeStyle = color;
     g.lineWidth = width;
     g.beginPath();

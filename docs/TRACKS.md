@@ -582,9 +582,22 @@ There are four fixed crossings, spaced 40 m apart. Each shuttle sits broadside a
 
 The clock in `src/sim/hazards/car.ts` drives the mesh, wheel rotation, collision box and bot forecast. The renderer adds no garage doors. The deck parapets are continuous. A crash spins and pops the kart and gives it a shove towards the clear lane. Nova and Rocket still pass through.
 
+### Surroundings
+
+Three files draw everything around the road that is not a floor, a shop on the route or a sign. None of it is solid. `mallOutside.ts` and `mallAtrium.ts` place it, `mallKit.ts` has the shared parts.
+
+* Plaza and start straight: a terraced garden with a 26 m golden palm and water steps on the left, planted beds, a boardwalk with stalls along the bay on the right, a monorail crossing overhead at x = 56, the sunrise fan and sails on the mall's roof, hotels beside the doors.
+* Upper floor: a balcony over each row of shopfronts, banners and halo lamps under the roof, an aquarium on the east wall where the gallery points at it.
+* Down escalators and the Drop: a hanging garden with two waterfalls on the north wall, four pavilions of shops, planted beds, and the atrium tower with its three lifts at (225, -160). A sky bridge crosses the road just before the fountain.
+* Deck, ramp and last bends: terraces and a hillside town rise from the deck's edge, a cascade faces the end of its straight, then the bay, the headland with its lighthouse, islands and a blimp.
+
+Place new pieces with `roadGuard` (nothing within the verge and up to 9 m above any road). `mallWorld.test.ts` builds the real geometry and checks every triangle, moving parts included, against every road, and against the line of sight from the chase camera to the road up to 60 m ahead.
+
+Cost: static shapes are baked per material into a few meshes (`Kit`). `ViewZone` hides a group for each camera that cannot see it, so split-screen views only pay for their own side of the walls. Palms use a cheap far model per map cell. Medium and Low draw fewer strollers. In a four-way split the worst spot (all on the last straight) went from 800 to 878 draw calls and from 1.07 to 1.03 million triangles on High.
+
 ### Checks
 
-Run `npx vitest run palmPlaza` for layout, landings, rail clearance, merge lines, scenery, timetable, parking, and three-lap bot races. Set `PRINT_LAPS=1` and add `--silent=false --reporter=verbose` for race diagnostics.
+Run `npx vitest run palmPlaza mallWorld` for layout, landings, rail clearance, merge lines, scenery, timetable, parking, and three-lap bot races. Set `PRINT_LAPS=1` and add `--silent=false --reporter=verbose` for race diagnostics.
 
 ## Dino Park (10th track)
 

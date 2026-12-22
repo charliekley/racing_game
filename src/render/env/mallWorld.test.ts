@@ -28,7 +28,8 @@ const hadDocument = 'document' in globalThis;
 /** A canvas that swallows every drawing call: the textures do not matter here, only the shapes. */
 function fakeDocument(): unknown {
   const gradient = { addColorStop: () => {} };
-  const ctx = new Proxy({}, { get: (_t, key) => (String(key).startsWith('create') ? () => gradient : () => {}), set: () => true });
+  const pixels = (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) });
+  const ctx = new Proxy({}, { get: (_t, key) => (key === 'createImageData' ? pixels : String(key).startsWith('create') ? () => gradient : () => {}), set: () => true });
   return { createElement: () => ({ width: 0, height: 0, getContext: () => ctx }), createElementNS: () => ({ style: {} }) };
 }
 
@@ -38,7 +39,7 @@ beforeAll(() => {
   const mat = new THREE.MeshBasicMaterial();
   const mats = { solid: mat, glow: mat, windows: mat, glass: mat };
   const shell = buildShell({ track, group: new THREE.Group(), plan, upper: mall.upper });
-  const outside = new MallOutside({ track, mats, water: mat, stream: mat, paving: mat, roofY: plan.roofY });
+  const outside = new MallOutside({ track, mats, water: mat, stream: mat, paving: mat, palm: { geo: farPalmGeometry(), mat }, roofY: plan.roofY });
   const palm = farPalmGeometry(true);
   const atrium = new MallAtrium({
     track, mats, shopfront: mat, fronts: [], water: mat, palm: { geo: palm, far: palm, mat }, walls: shell.walls, upper: mall.upper, roofY: plan.roofY,
