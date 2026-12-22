@@ -34,7 +34,10 @@ import { boxPart } from './parts';
 import { noise3 } from './noise';
 import type { RibbonTools } from './rainbow';
 import { buildShell, SHOP_ZONE } from './mallShell';
-import { awningAtlas, canvas, displayAtlas, hedgeTexture, PALETTE, rand, tex, waterTexture } from './mallStyle';
+import { MallAtrium } from './mallAtrium';
+import { farPalmGeometry, instanceCells, ViewZone, type KitMaterials } from './mallKit';
+import { MallOutside } from './mallOutside';
+import { awningAtlas, canvas, displayAtlas, hedgeTexture, PALETTE, promenadeTexture, rand, tex, waterTexture, windowTexture } from './mallStyle';
 
 /** Does this track use the shopping-mall look? */
 export const isMall = (track: Track): boolean => track.def.scenery.mall !== undefined;
@@ -514,6 +517,8 @@ const SPRAY_T = 1.5;
 export class MallView {
   readonly group = new THREE.Group();
   private readonly crown = new THREE.Group();
+  private readonly outside: MallOutside;
+  private readonly atrium: MallAtrium;
   private readonly water: THREE.Texture;
   /** The translucent jet columns (static: their tops are kept in userData for the spray). */
   private readonly jets: THREE.Mesh;
@@ -594,25 +599,17 @@ export class MallView {
     const metalM = railMetal();
 
     // ---- Floors -------------------------------------------------------------------------------
-    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-    for (const p of S) {
-      minX = Math.min(minX, p.x);
-      maxX = Math.max(maxX, p.x);
-      minZ = Math.min(minZ, p.z);
-      maxZ = Math.max(maxZ, p.z);
-    }
-    const M = 90;
-    // The city beyond the paving: a huge dull ground (the sky dome and fog do the rest).
-    const city = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8d877d', roughness: 1 }));
-    city.position.set((minX + maxX) / 2, -0.7, (minZ + maxZ) / 2);
-    this.group.add(city);
-    const groundTex = floorTexture([214, 158, 116], 3);
-    groundTex.repeat.set((maxX - minX + 2 * M) / 16, (maxZ - minZ + 2 * M) / 16);
-    // Polished: a low roughness so the sun and the sky glint off the tiles.
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(maxX - minX + 2 * M, maxZ - minZ + 2 * M).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.28, metalness: 0.05 }));
-    ground.position.set((minX + maxX) / 2, -0.04, (minZ + maxZ) / 2);
-    ground.receiveShadow = true;
-    this.group.add(ground);
+    // Indoors: polished tiles under the whole hall (one rectangle per part of the L-shaped building). Low roughness, so the
+    // sun and the sky glint off them. Outside, mallOutside.ts lays the plaza's paving, the hills and the bay.
+    const groundTex = floorTexture([222, 172, 130], 3);
+    const hall = ([[78, 452, -350, -80], [150, 452, -80, 48]] as const).map(([x0, x1, z0, z1]) => {
+      const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, -0.04, (z0 + z1) / 2);
+      const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+      const pos = g.getAttribute('position');
+      for (let k = 0; k < uv.count; k++) uv.setXY(k, pos.getX(k) / 16, -pos.getZ(k) / 16);
+      return g;
+    });
+    add(mergeGeometries(hall)!, new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.28, metalness: 0.05 }));
 
     // Upper-floor slabs (walkway, shops and columns stand on them; they reach as far as the plan lets them: never over a
     // road on another level), the parking deck, the ramps, the spiral and the lower route's raised start.
@@ -626,8 +623,24 @@ export class MallView {
       addB(tools.ribbon(run, false, (p) => [{ d: -left(p), h: -drop(p) }, { d: -left(p), h: lift }], 8), sides);
       addB(tools.ribbon(run, false, (p) => [{ d: right(p), h: lift }, { d: right(p), h: -drop(p) }], 8), sides);
     };
-    const spanL = (p: TrackSample) => spans.get(p)?.left ?? outer;
-    const spanR = (p: TrackSample) => spans.get(p)?.right ?? outer;
+    // A second lane splits off or joins a little below the slab's level: cut the slab back to the kerb there, or it would lie
+    // over that lane's road surface like a carpet and hide it from its drivers.
+    const deckRoads = track.branches.flatMap((b) => b.samples);
+    const cut = (p: TrackSample, side: number, reach: number) => {
+      if (reach <= hw + 1 || !onUpper(p)) return reach;
+      let best = reach;
+      for (const q of deckRoads) {
+        const [dx, dz] = [q.x - p.x, q.z - p.z];
+        const across = (dx * p.rx + dz * p.rz) * side;
+        if (q.y > p.y - 0.02 || q.y < p.y - 3 || Math.abs(dx * p.tx + dz * p.tz) > 3 || across <= 0) continue;
+        best = Math.min(best, Math.max(hw, across - q.width / 2 - def.offroadWidth));
+      }
+      return best;
+    };
+    const cutL = new Map(shellPlan.upper.map((sp) => [S[sp.i], cut(S[sp.i], -1, sp.left)]));
+    const cutR = new Map(shellPlan.upper.map((sp) => [S[sp.i], cut(S[sp.i], 1, sp.right)]));
+    const spanL = (p: TrackSample) => cutL.get(p) ?? spans.get(p)?.left ?? outer;
+    const spanR = (p: TrackSample) => cutR.get(p) ?? spans.get(p)?.right ?? outer;
     for (const run of tools.runs(S, (p) => onUpper(p) && spans.has(p))) slab(run, spanL, spanR, () => 0.9);
     // The ramps outside (and anything else between the floors that is not an escalator or the spiral): walls to the ground.
     for (const run of tools.runs(S, (p) => p.y > 0.4 && !onUpper(p) && !onDeck(p) && !nearEsc(p.s) && !inSpiral(p))) slab(run, () => outer + 0.6, () => outer + 0.6, (p) => p.y);
@@ -757,10 +770,13 @@ export class MallView {
         addB(tools.ribbon(run, false, (p) => [{ d: e(p) - side * 0.5, h: 0 }, { d: e(p) - side * 0.5, h: 1.3 }, { d: e(p) - side * 1.6, h: 1.3 }, { d: e(p) - side * 1.6, h: 0 }], 6), hedgeMat);
       }
     }
+    // (The parapet hides the parked cars from everywhere but the deck itself and the road up to it.)
+    const deckOnly = new ViewZone((x, y, z) => y > mall.upper - 1 && x < 150 && z < -60);
+    this.group.add(deckOnly);
     const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.35 });
     for (let shape = 0; shape < CAR_SHAPES; shape++) {
       const list: [THREE.Matrix4, THREE.Color][] = mp.parkedCars.filter((c) => c.seed % CAR_SHAPES === shape).map((c) => [matrix(c.x, c.y, c.z, 1, 1, 1, c.rotationY), new THREE.Color(CAR_COLORS[c.color % CAR_COLORS.length])]);
-      if (list.length) instances(carGeometry(shape), carMat, list, true);
+      if (list.length) deckOnly.put(...instanceCells(carGeometry(shape), null, carMat, list, { cell: 1000, swap: 0, reach: Infinity, shadow: true }));
     }
     if (mp.lamps.length) {
       const lampGeo = merge([paint(new THREE.CylinderGeometry(0.12, 0.16, 7, 6).deleteAttribute('uv').translate(0, 3.5, 0), () => _c.set('#7d8590')), boxPart(0, 7.05, 0.6, 0.5, 0.18, 1.5, new THREE.Color('#7d8590')), boxPart(0, 6.94, 0.9, 0.4, 0.04, 0.7, new THREE.Color(3, 2.9, 2.4), 0, 1)]);
@@ -899,6 +915,7 @@ export class MallView {
     const displays = displayAtlas();
     const awnings = awningAtlas();
     const shopParts: THREE.BufferGeometry[] = [];
+    const shopRears: THREE.BufferGeometry[] = [];
     const windows: THREE.BufferGeometry[] = [];
     const awningQuads: THREE.BufferGeometry[] = [];
     const signQuads: THREE.BufferGeometry[] = [];
@@ -951,6 +968,10 @@ export class MallView {
           const bx = (rnd() - 0.5) * (SHOP_W - 3);
           shopParts.push(boxPart(bx, 0.45, SHOP_D / 2 + 1.1 + rnd() * 0.5, 0.9, 0.9, 0.9, new THREE.Color(PALETTE[Math.floor(rnd() * 8)]), rnd() * 1.5).applyMatrix4(m));
         }
+        // The hall and the merging lanes see these shops from behind and from the side: give those walls fronts as well.
+        const rear = quad(SHOP_W, h, m.clone().multiply(matrix(0, h / 2, -SHOP_D / 2 - 0.05, 1, 1, 1, Math.PI)), [(shopIndex % 3) / 3, 0, 2 / 3, 1]);
+        shopRears.push(rear);
+        for (const e of [-1, 1]) shopRears.push(quad(SHOP_D, h, m.clone().multiply(matrix((e * (SHOP_W + 0.1)) / 2, h / 2, 0, 1, 1, 1, (e * Math.PI) / 2)), [((shopIndex + e + 1) % 3) / 3, 0, 1 / 3, 1]));
         signQuads.push(quad(SHOP_W - 1.2, (SHOP_W - 1.2) / 4, m.clone().multiply(matrix(0, h - 1.2, SHOP_D / 2 + 0.32)), signs.uv(shopIndex % (STORE_NAMES.length - 1))));
         shopIndex++;
       }
@@ -1001,7 +1022,8 @@ export class MallView {
 
     // ---- Palms in planters (solid: from the scenery plan) and flower planters between them -------------------------------
     const palmList: [THREE.Matrix4][] = [...mp.palms.map((pl): [THREE.Matrix4] => [matrix(pl.x, pl.y, pl.z, pl.scale, pl.scale, pl.scale, pl.rotationY)]), ...spiralPalms];
-    if (palmList.length) instances(palmGeo, palmMat, palmList, true);
+    // In map cells with a cheap far model: the planter palms used to be the track's biggest triangle cost in every view.
+    if (palmList.length) this.group.add(...instanceCells(palmGeo, farPalmGeometry(true), palmMat, palmList, { cell: 110, swap: 55, reach: 420, shadow: true }));
     {
       const list: [THREE.Matrix4][] = [];
       const pstep = Math.max(1, Math.round(34 / track.spacing));
@@ -1039,12 +1061,7 @@ export class MallView {
         }
       }
       if (bulbs.length) {
-        const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 4, 2), new THREE.MeshBasicMaterial({ color: '#ffffff' }), bulbs.length);
-        bulbs.forEach(([m, c], i) => {
-          mesh.setMatrixAt(i, m);
-          mesh.setColorAt(i, c);
-        });
-        this.group.add(mesh);
+        this.group.add(...instanceCells(new THREE.SphereGeometry(1, 4, 2), null, new THREE.MeshBasicMaterial({ color: '#ffffff' }), bulbs, { cell: 170, swap: 0, reach: 130 }));
         const wg = new THREE.BufferGeometry();
         wg.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
         this.group.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#35343c' })));
@@ -1121,7 +1138,6 @@ export class MallView {
     this.spray = new THREE.Points(sg, new THREE.PointsMaterial({ color: new THREE.Color(1.5, 1.9, 2.3), size: 0.32, transparent: true, opacity: 0.85, depthWrite: false }));
     this.spray.frustumCulled = false;
     this.group.add(this.spray);
-    this.update(0);
 
     // Flower beds on the lawns, away from the palms and the fountain.
     {
@@ -1149,15 +1165,41 @@ export class MallView {
       this.group.add(m);
     }
 
+    // ---- The surroundings: hills, bay, town and monorail outside; the atrium tower, galleries and bridges inside --------------
+    const lamps = windowTexture(true);
+    const kitMats: KitMaterials = {
+      solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
+      glow: new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+      windows: new THREE.MeshStandardMaterial({ vertexColors: true, map: windowTexture(false), emissive: '#ffffff', emissiveMap: lamps, emissiveIntensity: 0.9, roughness: 0.4 }),
+      glass: glassM,
+    };
+    // Falling and ornamental water: unlit and bright, so it sparkles on walls that face away from the sun too.
+    const stream = new THREE.MeshBasicMaterial({ map: this.water, color: new THREE.Color(1.25, 1.5, 1.45), side: THREE.DoubleSide });
+    this.outside = new MallOutside({
+      track, mats: kitMats, roofY,
+      water: new THREE.MeshStandardMaterial({ map: this.water, color: '#6fd3e6', roughness: 0.12, metalness: 0.1, side: THREE.DoubleSide }),
+      stream,
+      paving: new THREE.MeshStandardMaterial({ map: promenadeTexture(), roughness: 0.6 }),
+    });
+    this.atrium = new MallAtrium({
+      track, mats: kitMats, roofY, upper: mall.upper, walls: shell.walls, shopfront: shell.shopfront, fronts: shopRears, water: stream,
+      palm: { geo: palmGeo, far: farPalmGeometry(true), mat: palmMat },
+      bannered: (s, y) => { const p = sample(s); return (onUpper(p) || (y < 1 && indoors(p.x, p.z, 4))) && !nearEsc(s) && !inSpiral(p); },
+    });
+    this.group.add(this.outside.group, this.atrium.group);
+
     // Everything that glows (HDR vertex colours, unlit): wayfinding, parking paint and sunset hoops.
     if (glowParts.length) add(merge(glowParts), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    this.update(0);
   }
 
-  /** Animate the fountain: scrolling ripples and the spray (droplets thrown up from the tiers and falling back). */
+  /** Animate the surroundings and the fountain: scrolling ripples and the spray (droplets thrown up from the tiers and falling back). */
   update(time: number): void {
     ENV_TIME.value = time;
     this.crown.rotation.y = time * .32;
     this.water.offset.set(time * 0.03, time * 0.05);
+    this.outside.update(time);
+    this.atrium.update(time);
     const tops: THREE.Vector3[] = this.jets.userData.tops;
     const pos = this.spray.geometry.getAttribute('position') as THREE.BufferAttribute;
     this.sprayLaunch.forEach(([a, vr, vy, phase], i) => {

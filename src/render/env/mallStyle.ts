@@ -34,45 +34,168 @@ export function tex(c: HTMLCanvasElement, repeat = true): THREE.CanvasTexture {
 export const PALETTE = ['#ff6b6b', '#2ec4b6', '#ffbe0b', '#8338ec', '#3a86ff', '#fb5607', '#06d6a0', '#ef476f'];
 
 /**
- * The wall of the shop zone (the lower 9 m of the facade, 24 m per repeat): painted bays in the mall's colours between white
- * pilasters, a dark base board and a gold cornice, with a warm wall lamp on each pilaster.
+ * A row of shopfronts (24 x 9 m per repeat, three shops of 8 m): cream pilasters with lamps, a coloured fascia with a
+ * wordless emblem, a striped awning, and behind the glass a warmly lit interior with shelves, figures and a door. Seen at
+ * speed the walls read as a lively arcade instead of plain painted panels.
  */
 export function facadeTexture(): THREE.CanvasTexture {
-  const [c, g] = canvas(512, 256);
-  const cols = ['#ff8a65', '#26c6da', '#ffd54f', '#b45fd1'];
-  for (let i = 0; i < 4; i++) {
-    const x = i * 128;
-    const grd = g.createLinearGradient(0, 0, 0, 256);
-    grd.addColorStop(0, '#fff4e0');
-    grd.addColorStop(0.18, cols[i]);
-    grd.addColorStop(1, cols[i]);
-    g.fillStyle = grd;
-    g.fillRect(x, 0, 128, 256);
-    // Soft diamond pattern on each bay.
-    g.fillStyle = 'rgba(255,255,255,0.16)';
-    for (let k = 0; k < 4; k++) {
-      for (let j = 0; j < 3; j++) {
-        const cx = x + 16 + k * 32;
-        const cy = 90 + j * 44;
-        g.beginPath();
-        g.moveTo(cx, cy - 14);
-        g.lineTo(cx + 12, cy);
-        g.lineTo(cx, cy + 14);
-        g.lineTo(cx - 12, cy);
-        g.fill();
+  const [W, H] = [1024, 384];
+  const [c, g] = canvas(W, H);
+  const rnd = rand(21);
+  const shops = [['#e8604f', '#fff1dd'], ['#148f86', '#fff6e2'], ['#e9ac2f', '#fff3e6']];
+  const goods = ['#ff8b73', '#38b6a8', '#ffd166', '#f7f1e3', '#7d9be0', '#ffabbd'];
+  shops.forEach(([color, wall], i) => {
+    const w = W / 3;
+    const x = i * w;
+    g.fillStyle = wall;
+    g.fillRect(x, 0, w, H);
+    // Fascia with an emblem: a disc, a ring or a leaf pair between two bars.
+    g.fillStyle = color;
+    g.fillRect(x + 22, 30, w - 44, 74);
+    g.fillStyle = 'rgba(255,255,255,0.92)';
+    g.beginPath();
+    if (i === 2) {
+      g.ellipse(x + w / 2 - 15, 67, 26, 11, 0.6, 0, 6.3);
+      g.ellipse(x + w / 2 + 15, 67, 26, 11, -0.6, 0, 6.3);
+    } else g.arc(x + w / 2, 67, 24, 0, 6.3);
+    g.fill();
+    if (i === 1) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(x + w / 2, 67, 12, 0, 6.3);
+      g.fill();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.7)';
+    for (const side of [-1, 1]) g.fillRect(x + w / 2 + side * 78 - 34, 62, 68, 10);
+    // The lit window.
+    const y0 = 150;
+    const glow = g.createLinearGradient(0, y0, 0, H - 22);
+    glow.addColorStop(0, '#fff0bd');
+    glow.addColorStop(0.55, '#f6c98a');
+    glow.addColorStop(1, '#b9805a');
+    g.fillStyle = glow;
+    g.fillRect(x + 26, y0, w - 52, H - 22 - y0);
+    for (const shelf of [212, 262]) {
+      g.fillStyle = '#8a5a3c';
+      g.fillRect(x + 34, shelf, w - 68, 5);
+      for (let k = 0; k < 13; k++) {
+        const [pw, ph] = [9 + rnd() * 9, 14 + rnd() * 20];
+        g.fillStyle = goods[Math.floor(rnd() * goods.length)];
+        g.fillRect(x + 40 + k * 20, shelf - ph, pw, ph);
       }
     }
-    g.fillStyle = '#fffaf0';
-    g.fillRect(x, 0, 8, 256); // pilaster
-    g.fillStyle = 'rgba(255,230,160,1)';
+    // Two display figures and the door.
+    const door = x + (i === 1 ? w / 2 - 34 : i ? 40 : w - 112);
+    for (const k of [0, 1]) {
+      const fx = x + (i === 1 ? 62 + k * 214 : i ? 170 + k * 80 : 70 + k * 80);
+      g.fillStyle = goods[(i * 2 + k) % goods.length];
+      g.beginPath();
+      g.moveTo(fx - 9, 282);
+      g.lineTo(fx + 9, 282);
+      g.lineTo(fx + 19, 346);
+      g.lineTo(fx - 19, 346);
+      g.fill();
+      g.fillStyle = '#6b4636';
+      g.beginPath();
+      g.arc(fx, 270, 10, 0, 6.3);
+      g.fill();
+    }
+    g.fillStyle = '#ffe9b4';
+    g.fillRect(door, 218, 70, H - 22 - 218);
+    g.strokeStyle = '#31506a';
+    g.lineWidth = 6;
+    g.strokeRect(door, 218, 70, H - 22 - 218);
+    g.strokeRect(x + 26, y0, w - 52, H - 22 - y0);
+    g.fillStyle = 'rgba(255,255,255,0.16)'; // reflection
     g.beginPath();
-    g.arc(x + 4, 96, 9, 0, Math.PI * 2);
+    g.moveTo(x + 60, y0);
+    g.lineTo(x + 120, y0);
+    g.lineTo(x + 60, H - 22);
+    g.lineTo(x + 26, H - 22);
+    g.lineTo(x + 26, 250);
     g.fill();
+    // Striped awning with a scalloped hem.
+    for (let k = 0; k < 14; k++) {
+      const aw = (w - 32) / 14;
+      g.fillStyle = k % 2 ? '#fffaf0' : color;
+      g.fillRect(x + 16 + k * aw, 116, aw + 0.5, 38);
+      g.beginPath();
+      g.arc(x + 16 + (k + 0.5) * aw, 154, aw / 2, 0, Math.PI);
+      g.fill();
+    }
+    g.fillStyle = 'rgba(60,30,10,0.18)';
+    g.fillRect(x + 16, 146, w - 32, 6);
+    // Pilaster and its lamp.
+    g.fillStyle = '#fffaf0';
+    g.fillRect(x - 13, 0, 26, H);
+    g.fillRect(x + w - 13, 0, 26, H);
+    g.fillStyle = '#ffd98a';
+    g.beginPath();
+    g.arc(x, 132, 9, 0, 6.3);
+    g.arc(x + w, 132, 9, 0, 6.3);
+    g.fill();
+  });
+  g.fillStyle = '#7a5644';
+  g.fillRect(0, H - 22, W, 22); // base board (the texture's bottom)
+  g.fillStyle = '#d9a94e';
+  g.fillRect(0, 0, W, 10); // cornice (the top)
+  return tex(c);
+}
+
+/**
+ * Windows of the hotels and houses outside (4 x 4 windows, one per ~4 x 3.5 m): white wall that the vertex colour tints,
+ * blue glass with a sill and a balcony rail. `lit` draws only the few lamps that are on, for the emissive map.
+ */
+export function windowTexture(lit: boolean): THREE.CanvasTexture {
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = lit ? '#000' : '#fff';
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 4; i++) {
+    for (let j = 0; j < 4; j++) {
+      const [x, y] = [i * 64 + 13, j * 64 + 13];
+      const on = (i === 1 && j === 0) || (i === 3 && j === 2);
+      if (lit) {
+        if (on) {
+          g.fillStyle = '#ffc772';
+          g.fillRect(x, y, 38, 38);
+        }
+        continue;
+      }
+      const sky = g.createLinearGradient(0, y, 0, y + 38);
+      sky.addColorStop(0, on ? '#ffdf9e' : '#4f86a8');
+      sky.addColorStop(1, on ? '#f0b46a' : '#9ccbdc');
+      g.fillStyle = sky;
+      g.fillRect(x, y, 38, 38);
+      g.fillStyle = '#e8e2d6';
+      g.fillRect(x + 17, y, 4, 38);
+      g.fillStyle = 'rgba(70,60,60,0.35)';
+      g.fillRect(x - 7, y + 40, 52, 5); // the balcony's shadow line
+      g.fillStyle = '#d3cdc4';
+      g.fillRect(x - 7, y + 30, 52, 3);
+    }
   }
-  g.fillStyle = '#4b3a33';
-  g.fillRect(0, 238, 512, 18); // base board (the texture's bottom)
-  g.fillStyle = '#e0b35a';
-  g.fillRect(0, 0, 512, 10); // cornice (the top)
+  return tex(c);
+}
+
+/** The plaza's paving (12 m per repeat): pale stone with two waves of rose and teal pebbles, like a seaside promenade. */
+export function promenadeTexture(): THREE.CanvasTexture {
+  const S = 512;
+  const [c, g] = canvas(S, S);
+  const rnd = rand(9);
+  g.fillStyle = '#e6cda2';
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) {
+    const k = rnd();
+    g.fillStyle = k < 0.5 ? `rgba(190,150,105,${0.05 + k * 0.2})` : `rgba(255,250,235,${(k - 0.5) * 0.5})`;
+    g.fillRect(i * 32 + (j % 2) * 16, j * 32, 31, 31);
+  }
+  for (const [y0, color, width] of [[128, '#d99a78', 44], [384, '#7fb9ab', 44]] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.beginPath();
+    for (let x = -32; x <= S + 32; x += 8) g.lineTo(x, y0 + 46 * Math.sin((x / S) * Math.PI * 4));
+    g.stroke();
+  }
   return tex(c);
 }
 
