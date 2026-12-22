@@ -237,6 +237,14 @@ export const ITEMS = {
    */
   stormCooldown: 28,
   hunterCooldown: 20,
+
+  // --- Cheers (only with the Sip Kart house rule) -----------------------------------------------------
+  /** Chance that a box holds a Cheers, the pause (s) before anybody can get the next one, and how long everybody else sips (s). */
+  cheersChance: 0.3,
+  cheersCooldown: 30,
+  sipSeconds: 5,
+  /** Top speed of a kart whose driver is sipping (fraction of normal). The autopilot steers meanwhile. */
+  sipSpeedFactor: 0.6,
   /** Size of a shrunk kart (1 = normal), and how long the shrinking and the growing back take (s). */
   stormSize: 0.38,
   stormShrinkSeconds: 0.35,

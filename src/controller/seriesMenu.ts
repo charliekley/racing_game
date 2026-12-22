@@ -11,11 +11,14 @@
  * bytes written as text, so they can travel inside one JSON message and be used as an <img src>.
  */
 import type { ForcedKind } from '../shared/forcedChoice';
+import { CUPS } from '../shared/cups';
 import type { SeriesInfo, SeriesMode, TrackCard } from '../shared/protocol';
 
 export interface SeriesMenuActions {
   setMode(mode: SeriesMode): void;
   setTrack(track: number): void;
+  setCup(cup: number): void;
+  setSip(on: boolean): void;
   pick(track: number): void;
   stop(): void;
   /** Forced pop-up finished: the host stops waiting for us. `track` = the chosen track (omitted in Grand Prix). */
@@ -23,9 +26,9 @@ export interface SeriesMenuActions {
 }
 
 const MODES: { mode: SeriesMode; label: string; sub: string }[] = [
-  { mode: 'single', label: 'SINGLE RACE', sub: 'one track' },
-  { mode: 'gp', label: 'GRAND PRIX', sub: 'all tracks, points' },
-  { mode: 'loser', label: 'LOSER PICKS', sub: 'last place chooses' },
+  { mode: 'single', label: 'Single race', sub: 'One track of your choice' },
+  { mode: 'gp', label: 'Grand Prix', sub: 'A cup of four races, for points' },
+  { mode: 'loser', label: 'Loser picks', sub: 'Last place chooses the next track' },
 ];
 
 export type MenuKind = 'setup' | 'pick';
@@ -34,7 +37,7 @@ export type MenuKind = 'setup' | 'pick';
  * The same overlay has two personalities:
  *  - normal (opened with a button): mode + tracks together, with a DONE button;
  *  - forced (`sync`): the host needs a decision from this phone, so there is NO close button.
- *    Setup is two steps (mode, then track; Grand Prix needs no track), Loser picks is one (track).
+ *    Setup is two steps (mode, then the track, or the cup in a Grand Prix), Loser picks is one (track).
  *    It closes only when the host's state says the choice was made (by us, or by the host keyboard),
  *    or somebody else became the chooser, so it can never trap anybody.
  */
@@ -59,12 +62,12 @@ export class SeriesMenu {
     root.className = 'overlay menu hidden';
     root.innerHTML = `
       <div class="menu-box">
-        <div class="menu-head"><span class="menu-title"></span><button type="button" class="menu-close">DONE</button></div>
+        <div class="menu-head"><span class="menu-title"></span><button type="button" class="menu-close">Done</button></div>
         <div class="menu-body">
           <div class="menu-modes"></div>
           <div class="menu-right"><div class="menu-tracks"></div><div class="menu-note"></div></div>
         </div>
-        <button type="button" class="menu-stop">STOP &amp; PODIUM</button>
+        <button type="button" class="menu-stop">Stop and show the podium</button>
       </div>`;
     this.root = root;
     this.title = root.querySelector('.menu-title') as HTMLElement;
@@ -129,14 +132,14 @@ export class SeriesMenu {
     const modeStep = forced && !picking && this.step === 'mode';
     const trackStep = forced && !picking && this.step === 'track';
     this.root.classList.toggle('forced', forced);
-    this.title.textContent = picking ? 'PICK THE NEXT TRACK' : modeStep ? 'PICK A MODE' : trackStep ? 'PICK A TRACK' : 'RACE SETUP';
+    this.title.textContent = picking ? 'Pick the next track' : modeStep ? 'What are we racing?' : trackStep ? (info.mode === 'gp' ? 'Pick a cup' : 'Pick a track') : 'Race setup';
     this.modes.classList.toggle('hidden', picking || trackStep);
     this.root.querySelector('.menu-right')!.classList.toggle('hidden', modeStep);
     this.stopBtn.classList.toggle('hidden', !(picking && this.canStop));
     // Normal setup has DONE; the forced track step has a way back to the modes; other forced screens have no button at all.
     const close = this.root.querySelector('.menu-close') as HTMLElement;
     close.classList.toggle('hidden', picking || modeStep);
-    close.textContent = trackStep ? '◂ MODE' : 'DONE';
+    close.textContent = trackStep ? 'Back' : 'Done';
 
     // Mode buttons (setup only).
     this.modes.replaceChildren(
@@ -152,34 +155,37 @@ export class SeriesMenu {
         b.addEventListener('click', () => {
           this.actions.setMode(m.mode);
           if (modeStep) {
-            if (m.mode === 'gp') this.actions.finish(); // Grand Prix plays every track: nothing more to choose
-            else {
-              this.step = 'track';
-              this.render();
-            }
+            this.step = 'track'; // (Grand Prix: the cups)
+            this.info = { ...info, mode: m.mode }; // show the right list at once, without waiting for the host's answer
+            this.render();
           }
         });
         return b;
       }),
+      this.sipSwitch(info.sip === true),
     );
 
-    // Track cards. In Grand Prix every track is played, so they are shown dimmed and not tappable.
+    // Grand Prix: the cups instead of the tracks.
     const gp = !picking && info.mode === 'gp';
-    this.note.textContent = gp ? 'Grand Prix plays every track in this order' : '';
+    this.tracks.classList.toggle('cups', gp);
+    this.note.textContent = '';
+    if (gp) {
+      this.tracks.replaceChildren(...CUPS.map((_, i) => this.cupCard(i, info, trackStep)));
+      return;
+    }
     const count = this.cards?.length ?? 4;
     this.tracks.replaceChildren(
       ...Array.from({ length: count }, (_, i) => {
         const card = this.cards?.[i];
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `tile${!picking && info.track === i && !gp ? ' on' : ''}${gp ? ' dim' : ''}`;
-        b.disabled = gp;
+        b.className = `tile${!picking && info.track === i ? ' on' : ''}`;
         if (card) {
           const img = document.createElement('img');
           img.src = card.img;
           img.alt = '';
           const name = document.createElement('b');
-          name.textContent = gp ? `${i + 1}. ${card.name}` : card.name;
+          name.textContent = card.name;
           const meta = document.createElement('small');
           meta.textContent = `${card.laps} laps · ${card.km} km`;
           b.append(img, name, meta);
@@ -196,5 +202,46 @@ export class SeriesMenu {
         return b;
       }),
     );
+  }
+
+  /** The Sip Kart house rule: a switch that goes with any mode. */
+  private sipSwitch(on: boolean): HTMLElement {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `menu-sip${on ? ' on' : ''}`;
+    b.setAttribute('role', 'switch');
+    b.setAttribute('aria-checked', String(on));
+    b.innerHTML = '<span><b>Sip Kart</b><small>A Cheers item makes everyone else take a sip</small></span><i></i>';
+    b.addEventListener('click', () => this.actions.setSip(!on));
+    return b;
+  }
+
+  /** One Grand Prix cup: up to four little course pictures, its name and what it plays. */
+  private cupCard(i: number, info: SeriesInfo, finish: boolean): HTMLElement {
+    const cup = CUPS[i];
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `cup${(info.cup ?? 0) === i ? ' on' : ''}`;
+    const names = Array.isArray(cup.tracks) ? (cup.tracks as readonly string[]) : [];
+    const strip = document.createElement('span');
+    strip.className = 'cup-strip';
+    for (const n of names) {
+      const img = document.createElement('img');
+      img.alt = '';
+      const card = this.cards?.find((c) => c.name === n);
+      if (card) img.src = card.img;
+      strip.appendChild(img);
+    }
+    if (!names.length) strip.textContent = cup.tracks === 'all' ? `${this.cards?.length ?? 10} races` : '4 races';
+    const name = document.createElement('b');
+    name.textContent = cup.name;
+    const sub = document.createElement('small');
+    sub.textContent = names.length ? names.join(', ') : cup.tracks === 'all' ? 'Every track, about 35 minutes' : 'Four surprise tracks';
+    b.append(strip, name, sub);
+    b.addEventListener('click', () => {
+      this.actions.setCup(i);
+      if (finish) this.actions.finish();
+    });
+    return b;
   }
 }

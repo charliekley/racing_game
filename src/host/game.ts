@@ -7,10 +7,11 @@
  * camera per player. Each frame we render the scene once per camera, each
  * time restricted to that player's rectangle with setViewport/setScissor.
  */
+
 import * as THREE from 'three';
 import { colorHex } from '../shared/colors';
 import { DEFAULT_RACERS, attackToast, buildBotRoster, fillBotColors, fillBotSlots, isFillBot, slotColor, type BotEntry, type RacerCount } from './raceSettings'; // RACERS
-import type { ControlInput, HostToController } from '../shared/protocol';
+import { Buttons, type ControlInput, type HostToController } from '../shared/protocol';
 import { BotPack, DEFAULT_DIFFICULTY, type Difficulty } from '../sim/bots';
 import { ITEMS, KART, SIM_DT } from '../sim/config';
 import { ITEM_IDS, type ItemId } from '../sim/items/types';
@@ -88,6 +89,7 @@ const HAPTICS = {
   bounce: [40, 25, 70],
   cannonLand: [35],
   wrongWay: [80, 60, 80],
+  sip: [60, 60, 60, 60, 200],
   /** Storm: a lightning strike (to every victim) and being squashed flat. */
   zapped: [30, 20, 30, 20, 120],
   squashed: [90, 30, 40],
@@ -137,6 +139,8 @@ interface PlayerView {
 
 /** How long (s) the grid waits for phones that have not confirmed they are level. */
 const LEVEL_TIMEOUT = 30;
+/** Seconds a phone may be gone before the autopilot takes the wheel (a short Wi-Fi hiccup should not). */
+const AUTOPILOT_AFTER = 1.5;
 
 export class Game {
   private renderer: THREE.WebGLRenderer;
@@ -470,6 +474,8 @@ export class Game {
     this.world.startRace(racing, laps, loadouts, { knockout: this.knockout, humans: racing.filter((s) => !this.isBot(s)) });
     // Each fill-in bot drives at its roster tier (strong ... weak around the chosen difficulty).
     this.bots = new BotPack(this.botDifficulty, (slot) => !this.isBot(slot), new Map([...this.botRoster].map(([slot, e]) => [slot, e.rating])));
+    if (this.sipKart) this.world.items!.cheersFor = new Set(racing.filter((s) => !this.isBot(s)));
+    this.phoneGone.clear();
     this.photoFinish = false;
     this.photo.skip();
     this.photoPlayed = false;
@@ -551,10 +557,37 @@ export class Game {
     return this.viewOf(slot)?.kart ?? this.botKarts.find((b) => b.slot === slot)?.kart;
   }
 
+  /** slot -> how long (s) this player's phone has been gone (see watchPhones). */
+  private readonly phoneGone = new Map<number, number>();
+
+  /** A phone that drops out mid-race hands its kart to the autopilot; when it comes back, the player takes over again. */
+  private watchPhones(dt: number): void {
+    const race = this.world.race;
+    if (!race) return;
+    for (const v of this.views) {
+      const p = this.players.slots.slots[v.slot];
+      if (!p || p.owner.kind !== 'phone') continue;
+      const gone = p.connected ? 0 : (this.phoneGone.get(v.slot) ?? 0) + dt;
+      this.phoneGone.set(v.slot, gone);
+      const away = gone > AUTOPILOT_AFTER;
+      if (away === race.away.has(v.slot)) continue;
+      if (away) race.away.add(v.slot);
+      else race.away.delete(v.slot);
+      v.hud.showBanner(away ? 'PHONE LOST: AUTOPILOT' : 'BACK IN CONTROL', 2.5, this.elapsed);
+    }
+  }
+
   /** Bots drive themselves; everyone else uses their controller. */
   private inputFor(slot: number): ControlInput {
     if (this.isBot(slot)) {
       if (this.world.karts.has(slot)) return this.bots.input(this.world, slot);
+    }
+    const kart = this.world.karts.get(slot);
+    if (kart && this.world.race?.away.has(slot)) return this.bots.input(this.world, slot);
+    if (kart && kart.sipTime > 0) {
+      // Sipping: the autopilot steers, but it never uses the player's item.
+      const auto = this.bots.input(this.world, slot);
+      return { ...auto, buttons: auto.buttons & ~Buttons.ITEM };
     }
     return this.players.inputFor(slot);
   }
@@ -566,6 +599,7 @@ export class Game {
     // While the intro flyover plays the simulation is paused (karts wait on the grid).
     if (this.flyover.tick(dt)) this.endIntro();
     // Afterwards the karts keep waiting until every phone has set its "straight ahead" (see PlayerManager.startLevelCheck).
+    this.watchPhones(dt);
     const levelling = this.waitForLevel(dt);
     const intro = this.flyover.active || levelling;
     // Photo finish: slow motion = feed the fixed-step loop less time (the sim still steps in exact 1/60 s steps, only fewer per second).
@@ -853,6 +887,8 @@ export class Game {
 
   /** Set by main.ts, which stops calling frame() while the race is paused. */
   paused = false;
+  /** Sip Kart house rule: people can find a Cheers in the item boxes. */
+  sipKart = false;
   /** Anything on screen that Space already skips (then it must not pause as well). */
   get skippable(): boolean {
     return this.flyover.active || this.photo.active;
@@ -1102,6 +1138,13 @@ export class Game {
           break;
         case 'startBoost':
           this.haptic(e.slot, HAPTICS.startBoost);
+          break;
+        case 'sip':
+          this.viewOf(e.slot)?.hud.showSip(ITEMS.sipSeconds, this.nameOf(e.attacker));
+          if (!this.isBot(e.slot)) {
+            this.haptic(e.slot, HAPTICS.sip);
+            this.players.sendTo(e.slot, { t: 'sip', seconds: ITEMS.sipSeconds, by: this.nameOf(e.attacker) });
+          }
           break;
         case 'perfectStart':
           // A short banner (the centre toast is busy saying GO!).

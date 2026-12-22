@@ -135,6 +135,17 @@ const hunter=art((p,t)=>{
   p.oval(50+3*Math.sin(t*3),50,10,12,pink,3);
   p.oval(50+3*Math.sin(t*3),50,4,8,OUTLINE,0);p.gleam(45,45,5);
 });
+const cheers=art((p,t)=>{
+  // Two cups knocking together: they lean in, touch, and splash.
+  const k=Math.max(0,Math.sin(t*5)), c=p.c;
+  for(const side of [-1,1]){
+    c.save();c.translate(50,54);c.scale(side,1);c.rotate(.16+.1*k);
+    p.path([4,-26,40,-26,35,32,9,32],p.shade(side<0?'#ff5d73':'#3fa7ff',side<0?'#c21d46':'#1c5fd0',-26,58));
+    p.path([4,-26,40,-26,39,-14,5,-14],cream,4);
+    c.restore();
+  }
+  p.gleam(50,14,6+7*k);
+});
 function crate(color:string,base:string){
   return art((p,t)=>{
     p.orbit(50,50,-.18+.065*Math.sin(4*t));
@@ -148,11 +159,11 @@ function crate(color:string,base:string){
   });
 }
 const decoy=crate('#ff7a5e','#c90f38'), unknown=crate('#83fbff','#415adf');
-export const ITEM_ICONS: Record<ItemId, IconPainter> = { dash, slick, ricochet, seeker, nova, jumble, storm, rocket, hunter, decoy };
+export const ITEM_ICONS: Record<ItemId, IconPainter> = { dash, slick, ricochet, seeker, nova, jumble, storm, rocket, hunter, decoy, cheers };
 
 /** Icons that move over time, so the host view must keep redrawing them. */
 export function isIconAnimated(id: string): boolean {
-  return id === 'dash' || id === 'hunter' || id === 'decoy' || id === 'nova' || id === 'seeker' || id === 'jumble' || id === 'storm' || id === 'rocket';
+  return id === 'dash' || id === 'cheers' || id === 'hunter' || id === 'decoy' || id === 'nova' || id === 'seeker' || id === 'jumble' || id === 'storm' || id === 'rocket';
 }
 
 /** Draw `id` (any string; unknown ids get a "?"), plus a "×N" badge if count > 1. Clears nothing. */

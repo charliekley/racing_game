@@ -62,7 +62,7 @@ if (q.has('sheet')) {
   kicked.show();
 } else if (q.has('menu')) {
   // ?menu: the mode menu (what P1 sees after joining), without track pictures.
-  const menu = new SeriesMenu({ setMode: () => {}, setTrack: () => {}, pick: () => {}, stop: () => {}, finish: () => {} });
+  const menu = new SeriesMenu({ setMode: () => {}, setTrack: () => {}, setCup: () => {}, setSip: () => {}, pick: () => {}, stop: () => {}, finish: () => {} });
   stage.appendChild(menu.root);
   const info = { mode: 'single' as const, track: 0, stage: 'menu' as const, owner: 0, picker: null, racesDone: 0, raceTotal: null, standings: [], pending: true };
   menu.update(info, null, false);

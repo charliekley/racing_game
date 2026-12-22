@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Tilt Kart – Host</title>
   </head>
-  <body>
+  <body class="no-debug">
     <div id="app">
       <header class="title">
         <h1 class="logo" aria-label="Tilt Kart">
@@ -43,7 +43,7 @@
             <canvas id="track-map" width="220" height="130"></canvas>
             <img id="track-shot" alt="" hidden />
             <div class="track-info">
-              <div class="track-label">TRACK</div>
+              <div id="track-label" class="track-label">TRACK</div>
               <div id="track-name" class="track-name"></div>
               <div id="track-meta" class="track-meta"></div>
             </div>

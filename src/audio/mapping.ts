@@ -30,6 +30,8 @@ export const SOUND_IDS = [
   'useHunter', 'useDecoy', 'hunterBlast',
   // Dino Park.
   'stomp', 'rexRoar', 'rexSnap', 'chirps', 'squawk',
+  // Sip Kart.
+  'useCheers',
 ] as const;
 export type SoundId = (typeof SOUND_IDS)[number];
 
@@ -148,7 +150,7 @@ export function rawSoundsForEvent(e: Ev, ctx: MapContext): Cue[] {
     case 'itemUse': {
       const map: Record<string, SoundId> = {
         dash: 'useDash', slick: 'useSlick', ricochet: 'useRicochet', seeker: 'useSeeker', nova: 'useNova', jumble: 'useJumble',
-        storm: 'useStorm', rocket: 'useRocket', hunter: 'useHunter', decoy: 'useDecoy',
+        storm: 'useStorm', rocket: 'useRocket', hunter: 'useHunter', decoy: 'useDecoy', cheers: 'useCheers',
       };
       const id = map[String(ev.id)];
       return id ? [cue(id)] : [];

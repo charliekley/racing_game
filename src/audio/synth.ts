@@ -260,6 +260,12 @@ export const SYNTHS: Record<SoundId, SynthFn> = {
     noiseBurst(e, t + 0.35, { dur: 0.12, gain: 0.25 * g, filter: 'highpass', f0: 3500 });
     return 1.15;
   },
+  useCheers: (e, t, g) => {
+    // Two glasses: a bright double clink that rings, then a small gulp-gulp.
+    for (const [d, f] of [[0, 2350], [0.05, 3120], [0.05, 4710]]) tone(e, t + d, { type: 'sine', f0: f, f1: f * 0.995, dur: 0.7, gain: 0.16 * g });
+    for (const d of [0.55, 0.78]) tone(e, t + d, { type: 'sine', f0: 170, f1: 420, dur: 0.12, gain: 0.35 * g });
+    return 1.1;
+  },
   useRocket: (e, t, g) => {
     // Ignition: a hiss that climbs into a roar, a rising saw sweep, and a deep thump as the capsule closes round the kart.
     tone(e, t, { type: 'sine', f0: 120, f1: 40, dur: 0.25, gain: 0.55 * g });

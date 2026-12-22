@@ -110,6 +110,8 @@ export class Race {
   readonly knockout: Knockout | null;
   /** Slots driven by people (empty = no "all humans finished" rule, e.g. bot-only tests). */
   private readonly humans: Set<number>;
+  /** People whose phone is gone: the autopilot drives their kart, and the race does not wait for them. */
+  readonly away = new Set<number>();
   /** Events produced between ticks (a player leaving); delivered with the next tick's events. */
   private queued: RaceEvent[] = [];
   /** Laps finished by `grantProgress` between ticks (cannon landings), for the knockout check. */
@@ -347,8 +349,9 @@ export class Race {
         // Or the straggler timeout since the latest finish (everyone left is a DNF by distance).
         const timedOut = this.lastFinishAt !== null && this.time - this.lastFinishAt > STRAGGLER_TIMEOUT_SECONDS;
         // Or every human has finished: end now, the bots get estimated times instead of everyone waiting for them.
+        const present = [...this.humans].filter((h) => !this.away.has(h));
         const humansDone =
-          this.humans.size > 0 && [...this.humans].every((h) => { const r = this.racers.get(h); return !r || r.finished || r.out; });
+          present.length > 0 && present.every((h) => { const r = this.racers.get(h); return !r || r.finished || r.out; });
         if (humansDone && !lastOneLeft && !allDone) this.finishBotsByEstimate();
         graceOver = lastOneLeft || timedOut || humansDone;
       }

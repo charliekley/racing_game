@@ -10,6 +10,7 @@ import './host.css';
 import './lobby.css'; // title screen + lobby polish (loaded after host.css so it overrides)
 import './series.css'; // race modes: mode chips, podium, loser-picks strip
 import './select.css'; // selection screen quadrants (name -> character -> kart -> ready)
+import { CUPS, cupLength } from '../shared/cups';
 import { PeerHostTransport } from '../shared/net/peerTransport';
 import { RoomTakenError } from '../shared/net/transport';
 import type { ItemDisplay } from '../shared/protocol';
@@ -63,7 +64,7 @@ function setStatus(text: string, cls: 'ok' | 'warn' | 'bad' | '') {
 }
 
 transport.onStatus.add((s) => {
-  if (s.kind === 'online') setStatus('Online – waiting for players', 'ok');
+  if (s.kind === 'online') setStatus('Online', 'ok');
   else if (s.kind === 'reconnecting') setStatus('Signaling server lost – reconnecting (connected phones keep working)', 'warn');
   else setStatus(`Error: ${s.message}`, 'bad');
 });
@@ -302,6 +303,7 @@ function selectTrack(def: TrackDef) {
 /** step = +1 next track, -1 previous. */
 function cycleTrack(step = 1) {
   seriesHost.hostChose(); // the host's own choice also closes the phone pop-up
+  if (seriesHost.mode === 'gp') return seriesHost.setCup((seriesHost.cup + step + CUPS.length) % CUPS.length); // Grand Prix: the arrows pick the cup
   const i = Math.max(0, TRACKS.indexOf(track));
   selectTrack(TRACKS[(i + step + TRACKS.length) % TRACKS.length]);
 }
@@ -333,16 +335,37 @@ const modeBtns = SERIES_MODES.map((m) => {
   modePills.appendChild(b);
   return b;
 });
+// Sip Kart is a switch next to the modes: it goes with any of them.
+const sipBtn = document.createElement('button');
+sipBtn.type = 'button';
+sipBtn.className = 'mode-pill sip-pill';
+sipBtn.textContent = 'Sip Kart';
+sipBtn.setAttribute('role', 'switch');
+sipBtn.addEventListener('click', () => {
+  seriesHost.setSip(!seriesHost.sip);
+  sipBtn.blur();
+});
+modePills.after(sipBtn);
 /** Highlight the chosen mode; in Grand Prix the track panel says "all tracks" instead of one name. */
 function updateModeUi() {
   const m = seriesHost.mode;
   SERIES_MODES.forEach((mode, i) => modeBtns[i].classList.toggle('on', mode === m));
   $('mode-note').textContent = seriesHost.choosing
     ? `${seriesHost.ownerName()} is choosing on their phone…`
-    : m === 'single' ? 'One race, then back here' : m === 'gp' ? `All ${TRACKS.length} tracks, points for every place` : 'Last place picks the next track';
+    : m === 'single' ? 'One race, then back here' : m === 'gp' ? 'A cup of races, points for every place' : 'Last place picks the next track';
   document.querySelector('.track-panel')!.classList.toggle('gp', m === 'gp');
-  if (m === 'gp') $('track-meta').textContent = `Grand Prix: all ${TRACKS.length} tracks in order`;
-  else trackPreview.show(track);
+  $('track-label').textContent = m === 'gp' ? 'Cup' : 'Track';
+  sipBtn.classList.toggle('on', seriesHost.sip);
+  sipBtn.setAttribute('aria-checked', String(seriesHost.sip));
+  trackPreview.show(track);
+  if (m === 'gp') {
+    // The panel shows the cup: its name, its tracks, and the picture of its first one.
+    const cup = CUPS[seriesHost.cup];
+    const first = TRACKS.find((t) => t.name === cup.tracks[0]);
+    if (first) trackPreview.show(first);
+    $('track-name').textContent = cup.name;
+    $('track-meta').textContent = Array.isArray(cup.tracks) ? cup.tracks.join(', ') : `${cupLength(cup, TRACKS.length)} races`;
+  }
 }
 
 // --- Settings panel (the gear button) ----------------------------------------------
@@ -384,6 +407,16 @@ const settingsPanel = new SettingsPanel([
     set: (id) => {
       if (audio.muted !== (id === 'off')) audio.toggleMute();
     },
+  },
+  {
+    label: 'Show FPS',
+    note: 'Pictures per second, top right (60 is smooth)',
+    options: [
+      { id: 'on', label: 'On' },
+      { id: 'off', label: 'Off' },
+    ],
+    get: () => (document.body.classList.contains('no-debug') ? 'off' : 'on'),
+    set: (id) => document.body.classList.toggle('no-debug', id === 'off'),
   },
 ]);
 /** The small read-only line on the settings button: "4 racers · Normal bots". */
@@ -487,6 +520,7 @@ function startDriving() {
   game.setTrack(seriesHost.currentTrack()); // the lobby's track, or the series' next one
   game.botDifficulty = botDifficulty;
   game.racers = racers; // RACERS: bots fill the grid up to this many karts
+  game.sipKart = seriesHost.sip;
   game.knockout = seriesHost.series?.mode === 'knockout'; // Knockout: more laps, the last kart is out after every lap
   if (import.meta.env.DEV) (window as unknown as { __game?: Game }).__game = game; // debugging aid (dev server only)
   // Practice aid: /host/?give=nova (or dash, slick (the Peel), ricochet, seeker, jumble, storm, rocket, random) = endless supply of that item.
@@ -513,7 +547,7 @@ const pauseEl = $('pause');
 let paused = false;
 function setPaused(on: boolean) {
   if (on === paused) return;
-  if (on && !(driving && game && (players.slots.phase === 'countdown' || players.slots.phase === 'race'))) return;
+  if (on && !(driving && game)) return;
   paused = on;
   if (game) game.paused = on;
   audio.setPaused(on);
@@ -574,14 +608,13 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   const racing = driving && (players.slots.phase === 'countdown' || players.slots.phase === 'race');
-  if (racing && (e.code === 'Escape' || e.code === 'Space')) {
+  if ((racing && e.code === 'Space') || (driving && e.code === 'Escape')) {
     e.preventDefault(); // (Space would also press a focused button)
     // Space skips the intro flyover and the photo finish (game.ts); the dev keyboard driver drifts with it.
     const taken = e.code === 'Space' && !paused && (skippedBySpace || players.slots.players.some((p) => p.owner.kind === 'keyboard'));
     if (!e.repeat && !taken) setPaused(!paused);
     return;
   }
-  if (e.code === 'Escape') backToLobby();
   if (e.code === 'Enter' && driving && players.slots.phase === 'results') raceAgain();
   // Silent lobby shortcuts for development (nothing on screen mentions them; ignored while typing or with the settings open).
   if (!driving && !settingsPanel.isOpen && !(e.target instanceof HTMLInputElement)) {
@@ -628,7 +661,7 @@ function frame(now: number) {
   const dt = clock.tick(now);
   players.updateLocal(dt);
   if (driving && game) {
-    if (players.slots.phase === 'results') {
+    if (players.slots.phase === 'results' && !paused) {
       seriesHost.update(dt); // the clock after a race: quadrants, next race, podium, lobby
       seriesHost.updatePodium(dt);
     }

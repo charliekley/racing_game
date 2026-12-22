@@ -19,6 +19,7 @@ import {
 } from '../shared/protocol';
 import { sanitizeLoadout, type Loadout } from '../shared/characters';
 import { colorHex } from '../shared/colors';
+import { CUPS, cupLength, cupOrder, sanitizeCup } from '../shared/cups';
 import type { TrackDef } from '../track';
 import type { PlayerManager } from './playerManager';
 import { createPodium } from './podiumView';
@@ -30,6 +31,7 @@ import { DEFAULT_MODE, MenuChoice, MODE_NAMES, Series, menuOwner, nextMode, sani
 import { buildPickStrip, buildPodium } from './seriesView';
 
 const MODE_KEY = 'tiltkart.mode';
+const CUP_KEY = 'tiltkart.cup';
 
 export interface SeriesHostDeps {
   players: PlayerManager;
@@ -64,6 +66,10 @@ interface RacerInfo {
 
 export class SeriesHost {
   mode: SeriesMode;
+  /** The Grand Prix cup (index into CUPS). */
+  cup = SeriesHost.loadCup();
+  /** Sip Kart: a house rule that works in every mode (adds the Cheers item). Off again after a page reload. */
+  sip = false;
   series: Series | null = null;
   private raceTrack: TrackDef;
   private podium = false;
@@ -110,6 +116,14 @@ export class SeriesHost {
       return sanitizeMode(localStorage.getItem(MODE_KEY)) ?? DEFAULT_MODE;
     } catch {
       return DEFAULT_MODE; // storage can be blocked (private mode)
+    }
+  }
+
+  private static loadCup(): number {
+    try {
+      return sanitizeCup(Number(localStorage.getItem(CUP_KEY) ?? NaN)) ?? 0;
+    } catch {
+      return 0;
     }
   }
 
@@ -173,6 +187,23 @@ export class SeriesHost {
     this.d.onModeChange(m);
     this.refresh();
   }
+  setCup(i: number): void {
+    if (this.series || i === this.cup) return;
+    this.cup = i;
+    try {
+      localStorage.setItem(CUP_KEY, String(i));
+    } catch {
+      /* ignore */
+    }
+    this.d.onModeChange(this.mode);
+    this.refresh();
+  }
+  setSip(on: boolean): void {
+    if (this.series || on === this.sip) return;
+    this.sip = on;
+    this.d.onModeChange(this.mode);
+    this.refresh();
+  }
   cycleMode(step: number): void {
     this.setMode(nextMode(this.mode, step));
   }
@@ -182,8 +213,8 @@ export class SeriesHost {
   /** Called when a race is started from the lobby: begin a new series from the menu choices. */
   begin(mode = this.mode): void {
     const lobby = this.d.lobbyTrack();
-    this.series = new Series(mode, this.d.tracks.length, this.d.tracks.indexOf(lobby));
-    this.raceTrack = mode === 'gp' ? this.d.tracks[0] : lobby; // keeps dev tracks (?track=) working in single mode
+    this.series = new Series(mode, this.d.tracks.length, this.d.tracks.indexOf(lobby), mode === 'gp' ? cupOrder(CUPS[this.cup], this.d.tracks.map((t) => t.name)) : undefined);
+    this.raceTrack = mode === 'gp' ? this.d.tracks[this.series.trackIndex] : lobby; // keeps dev tracks (?track=) working in single mode
     this.podium = false;
     this.post = null;
     this.pickedTrack = null;
@@ -231,7 +262,7 @@ export class SeriesHost {
     const total = s.raceTotal;
     const last = s.stage === 'over';
     return {
-      heading: total ? `GRAND PRIX ${s.racesDone}/${total}` : `LOSER PICKS · RACE ${s.racesDone}`,
+      heading: total ? `${CUPS[this.cup].name.toUpperCase()} · RACE ${s.racesDone} OF ${total}` : `LOSER PICKS · RACE ${s.racesDone}`,
       gain: new Map(placings.map((p) => [p.slot, s.gainOf(p.slot)])),
       standings: this.standingRows().map((r) => ({ name: r.name, color: r.color, points: r.points, wins: r.wins })),
       primary: s.mode === 'gp' ? (last ? 'PODIUM' : 'NEXT RACE') : '',
@@ -434,6 +465,8 @@ export class SeriesHost {
       if (!v) return;
       if (v.track !== undefined) this.d.setLobbyTrack(v.track);
       if (v.mode) this.setMode(v.mode);
+      if (v.cup !== undefined) this.setCup(v.cup);
+      if (v.sip !== undefined) this.setSip(v.sip);
       if (v.done) this.choice.complete(); // the owner finished the forced pop-up
       this.refresh();
     } else if (t === 'pick') {
@@ -483,7 +516,7 @@ export class SeriesHost {
     const s = this.series;
     const lobbyIdx = Math.max(0, this.d.tracks.indexOf(this.d.lobbyTrack()));
     if (!s) {
-      return { mode: this.mode, track: lobbyIdx, stage: 'menu', owner: this.owner(), picker: null, racesDone: 0, raceTotal: this.mode === 'gp' ? this.d.tracks.length : null, standings: [], pending: this.choice.pending };
+      return { mode: this.mode, track: lobbyIdx, stage: 'menu', owner: this.owner(), picker: null, racesDone: 0, raceTotal: this.mode === 'gp' ? cupLength(CUPS[this.cup], this.d.tracks.length) : null, standings: [], pending: this.choice.pending, cup: this.cup, sip: this.sip };
     }
     const stage = s.stage === 'racing' ? 'racing' : this.podium ? 'over' : 'between';
     // Everybody who raced scores, the fill-in bots too (phones show them by their character names); their crowns travel here as well.
@@ -550,7 +583,7 @@ export class SeriesHost {
     this.podiumLayer.classList.toggle('hidden', !this.podium);
     if (this.podium && s) {
       const rows = this.standingRows().map((r) => ({ name: r.name, color: r.color, points: r.points, wins: r.wins }));
-      buildPodium(this.podiumLayer, rows, `${MODE_NAMES[s.mode].toUpperCase()} · ${s.racesDone} RACE${s.racesDone === 1 ? '' : 'S'}`, () => this.d.toLobby());
+      buildPodium(this.podiumLayer, rows, `${(s.mode === 'gp' ? CUPS[this.cup].name : MODE_NAMES[s.mode]).toUpperCase()} · ${s.racesDone} RACE${s.racesDone === 1 ? '' : 'S'}`, () => this.d.toLobby());
     } else {
       this.podiumLayer.replaceChildren();
     }

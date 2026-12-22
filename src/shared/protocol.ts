@@ -10,6 +10,7 @@
  *    packet with the highest sequence number.
  */
 
+import { sanitizeCup } from './cups';
 import { CHARACTERS, KART_BODIES, sanitizeLoadout, type Loadout } from './characters';
 import { FIRST_FILL_BOT_SLOT } from './colors';
 import { isSelectStage, type SelectStage } from './selectStage';
@@ -166,6 +167,10 @@ export interface SeriesInfo {
    * its forced pop-up (see src/shared/forcedChoice.ts). Optional: hosts from before the pop-up leave it out (= false).
    */
   pending?: boolean;
+  /** The chosen Grand Prix cup (index into CUPS, shared/cups.ts). Optional. */
+  cup?: number;
+  /** Sip Kart house rule on: the Cheers item is in the boxes. Optional (= off). */
+  sip?: boolean;
 }
 
 /** One track card for the phone menu. `img` is a small PNG data URL drawn by the host. */
@@ -269,7 +274,7 @@ export function parseSeriesInfo(m: unknown, trackCount: number): SeriesInfo | nu
   const raceTotal = o.raceTotal === null ? null : typeof o.raceTotal === 'number' && Number.isInteger(o.raceTotal) ? o.raceTotal : undefined;
   if (racesDone === null || raceTotal === undefined) return null;
   if (o.pending !== undefined && typeof o.pending !== 'boolean') return null;
-  return { mode, track, stage: o.stage as SeriesStage, owner, picker, racesDone, raceTotal, standings: flat, ...(wins && wins.length ? { wins } : {}), ...(bots && bots.length ? { bots } : {}), ...(o.picked ? { picked: true } : {}), ...(o.pending ? { pending: true } : {}) };
+  return { mode, track, stage: o.stage as SeriesStage, owner, picker, racesDone, raceTotal, standings: flat, ...(wins && wins.length ? { wins } : {}), ...(bots && bots.length ? { bots } : {}), ...(o.picked ? { picked: true } : {}), ...(o.pending ? { pending: true } : {}), ...(sanitizeCup(o.cup) !== null ? { cup: o.cup as number } : {}), ...(o.sip === true ? { sip: true } : {}) };
 }
 
 export type ControllerToHost =
@@ -284,7 +289,7 @@ export type ControllerToHost =
   | { t: 'select'; stage: SelectStage; character?: number; kart?: number; name?: string }
   /** Menu owner only (lobby): choose the mode and/or the track. The host validates both fields. */
   /** `done: true` = the owner finished the forced pop-up (mode and, where it matters, track): the host then stops waiting for them. */
-  | { t: 'setup'; mode?: SeriesMode; track?: number; done?: boolean }
+  | { t: 'setup'; mode?: SeriesMode; track?: number; cup?: number; sip?: boolean; done?: boolean }
   /** Loser picks: the chosen player names the next track. Ignored from anybody else. */
   | { t: 'pick'; track: number }
   /** Menu owner only: back to the menu after a race ('menu'), or finish a series now ('stop'). Anyone who may choose a track asks for the preview cards with 'cards'. */
@@ -316,6 +321,8 @@ export type HostToController =
   | { t: 'level'; on: boolean }
   /** The race was paused / resumed on the laptop. */
   | { t: 'paused'; on: boolean }
+  /** Sip Kart: `by` used Cheers. Take a sip; the kart drives itself for `seconds`. */
+  | { t: 'sip'; seconds: number; by: string }
   /**
    * Track outline for the phone's minimap: flat [x, z, x, z, …] along the centerline, road width `w` (m).
    * `map` (optional, so older hosts still work) is the full picture: roads with heights, bridges, cliffs,
@@ -334,16 +341,19 @@ export type HostToController =
   | { t: 'pong'; id: number; sentAt: number };
 
 const CONTROLLER_TYPES = new Set(['hello', 'profile', 'ready', 'select', 'setup', 'pick', 'series', 'level', 'ping', 'pong']);
-const HOST_TYPES = new Set(['welcome', 'select', 'reject', 'kicked', 'lobby', 'phase', 'status', 'haptic', 'level', 'paused', 'track', 'map', 'series', 'tracks', 'drift', 'ping', 'pong']);
+const HOST_TYPES = new Set(['welcome', 'select', 'reject', 'kicked', 'lobby', 'phase', 'status', 'haptic', 'level', 'paused', 'sip', 'track', 'map', 'series', 'tracks', 'drift', 'ping', 'pong']);
 
 /** Validate a phone's `setup` message. Bad fields are dropped; returns null if nothing valid is left. */
-export function parseSetup(m: unknown, trackCount: number): { mode?: SeriesMode; track?: number; done?: true } | null {
+export function parseSetup(m: unknown, trackCount: number): { mode?: SeriesMode; track?: number; cup?: number; sip?: boolean; done?: true } | null {
   if (typeof m !== 'object' || m === null) return null;
   const mode = sanitizeMode((m as { mode?: unknown }).mode);
   const track = sanitizeTrackIndex((m as { track?: unknown }).track, trackCount);
   const done = (m as { done?: unknown }).done === true;
-  if (!mode && track === null && !done) return null;
-  return { ...(mode ? { mode } : {}), ...(track !== null ? { track } : {}), ...(done ? { done: true as const } : {}) };
+  const cup = sanitizeCup((m as { cup?: unknown }).cup);
+  const sip = (m as { sip?: unknown }).sip;
+  const hasSip = typeof sip === 'boolean';
+  if (!mode && track === null && cup === null && !hasSip && !done) return null;
+  return { ...(mode ? { mode } : {}), ...(track !== null ? { track } : {}), ...(cup !== null ? { cup } : {}), ...(hasSip ? { sip } : {}), ...(done ? { done: true as const } : {}) };
 }
 
 /** A phone's `select` message after validation. */

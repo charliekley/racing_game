@@ -61,6 +61,8 @@ export type ItemEvent =
   | { kind: 'shrunk'; slot: number; attacker: number }
   /** A full-size kart (`by`) drove over the shrunk kart `slot` and flattened it. */
   | { kind: 'squashed'; slot: number; by: number }
+  /** `attacker` used Cheers: `slot` takes a sip. */
+  | { kind: 'sip'; slot: number; attacker: number }
   /** `slot`'s Rocket ran out: the kart is a normal kart again. */
   | { kind: 'rocketEnd'; slot: number }
   /** A shot and a Slick cancelled each other out at (x, z). */
@@ -113,6 +115,9 @@ export class ItemSystem {
    */
   stormCooldown = 0;
   hunterCooldown = 0;
+  /** Sip Kart: who may find a Cheers in a box (the people; null = the house rule is off). */
+  cheersFor: ReadonlySet<number> | null = null;
+  private cheersCooldown = 0;
   /** Solid scenery that destroys shots (null = shots fly through everything, as before). */
   private colliders: Colliders | null = null;
 
@@ -183,6 +188,7 @@ export class ItemSystem {
 
     this.stormCooldown = Math.max(0, this.stormCooldown - dt);
     this.hunterCooldown = Math.max(0, this.hunterCooldown - dt);
+    this.cheersCooldown = Math.max(0, this.cheersCooldown - dt);
 
     // --- Boxes: respawn timers and pick-ups -----------------------------------------
     for (const box of this.boxes) {
@@ -217,7 +223,9 @@ export class ItemSystem {
         if (st.roulette <= 0) {
           st.roulette = 0;
           const position = standings.indexOf(slot) + 1 || racers;
-          st.held = rollItem(position, racers, this.rng, this.bannedPicks());
+          const cheers = this.cheersFor?.has(slot) && this.cheersCooldown <= 0 && this.rng() < ITEMS.cheersChance;
+          st.held = cheers ? { id: 'cheers', count: 1 } : rollItem(position, racers, this.rng, this.bannedPicks());
+          if (cheers) this.cheersCooldown = ITEMS.cheersCooldown;
           if (st.held.id === 'storm') this.stormCooldown = ITEMS.stormCooldown;
           if (st.held.id === 'hunter') this.hunterCooldown = ITEMS.hunterCooldown;
           st.heldFor = 0;
@@ -382,6 +390,14 @@ export class ItemSystem {
       case 'storm':
         this.stormAhead(slot, karts, events);
         this.stormCooldown = ITEMS.stormCooldown;
+        break;
+      case 'cheers':
+        for (const [other, o] of karts) {
+          if (other === slot || this.lastFinished.has(other)) continue;
+          o.sipTime = ITEMS.sipSeconds;
+          events.push({ kind: 'sip', slot: other, attacker: slot });
+        }
+        this.cheersCooldown = ITEMS.cheersCooldown;
         break;
       case 'rocket':
         this.startRocket(slot, k, st);

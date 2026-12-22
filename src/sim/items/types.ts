@@ -21,6 +21,8 @@
  *              thrown into the air as well. Rare, mid-pack and back only. Nova and Rocket are immune.
  *   decoy    = a fake item box, tinted RED, dropped on the road (or dragged behind as a shield, like the Peel):
  *              it spins out whoever touches it.
+ *   cheers   = Sip Kart house rule only (never in the normal odds): everybody else takes a sip of their drink; their
+ *              karts slow down and steer themselves meanwhile, so nobody crashes with a cup in their hand.
  *   rocket   = your kart becomes a rocket: driven automatically along the track at very high speed for
  *              a few seconds, invincible, knocking other karts aside. Only for karts far back.
  *
@@ -29,7 +31,7 @@
  * The id list order is what travels over the network. New ids go at the END; `storm` and `rocket`
  * took over the slots of two retired items (index 6 and 7); `hunter` and `decoy` were appended after them.
  */
-export const ITEM_IDS = ['dash', 'slick', 'ricochet', 'seeker', 'nova', 'jumble', 'storm', 'rocket', 'hunter', 'decoy'] as const;
+export const ITEM_IDS = ['dash', 'slick', 'ricochet', 'seeker', 'nova', 'jumble', 'storm', 'rocket', 'hunter', 'decoy', 'cheers'] as const;
 export type ItemId = (typeof ITEM_IDS)[number];
 
 export const ITEM_INFO: Record<ItemId, { name: string; blurb: string }> = {
@@ -43,6 +45,7 @@ export const ITEM_INFO: Record<ItemId, { name: string; blurb: string }> = {
   rocket: { name: 'Rocket', blurb: 'Turns your kart into a rocket: auto-driven at huge speed along the track, knocking rivals aside.' },
   hunter: { name: 'Hunter', blurb: 'Flies along the road past everyone, drops on the leader and explodes: all nearby karts spin out.' },
   decoy: { name: 'Decoy', blurb: 'A fake item box, tinted red. Drop it or drag it behind you: whoever touches it spins out.' },
+  cheers: { name: 'Cheers', blurb: 'Sip Kart only: everybody else takes a sip while their kart trundles along by itself.' },
 };
 
 /**

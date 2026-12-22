@@ -5,7 +5,7 @@
  *
  * Three modes (picked on the first player's phone, or with the arrow keys on the host):
  *   single - one race on a chosen track, then back to the menu.
- *   gp     - Grand Prix: all tracks in order, points by finishing place, final podium.
+ *   gp     - Grand Prix: the tracks of a cup in order (shared/cups.ts), points by finishing place, final podium.
 
  *   knockout - one longer race: after every lap (from lap 2) the last kart is knocked out; the last one
  *            standing wins (rules in sim/knockout.ts). No points, like a single race.
@@ -93,14 +93,16 @@ export class Series {
     readonly mode: SeriesMode,
     readonly trackCount: number,
     firstTrack = 0,
+    /** Grand Prix: track indices in race order (default: every track). */
+    private readonly order: readonly number[] = Array.from({ length: trackCount }, (_, i) => i),
   ) {
-    // A Grand Prix always starts at the first track; the others start where the menu owner chose.
-    this.trackIndex = mode === 'gp' ? 0 : Math.max(0, Math.min(trackCount - 1, Math.floor(firstTrack) || 0));
+    // A Grand Prix starts at the first track of its cup; the others start where the menu owner chose.
+    this.trackIndex = mode === 'gp' ? (order[0] ?? 0) : Math.max(0, Math.min(trackCount - 1, Math.floor(firstTrack) || 0));
   }
 
   /** Total races in a Grand Prix; null when the series has no fixed length. */
   get raceTotal(): number | null {
-    return this.mode === 'gp' ? this.trackCount : null;
+    return this.mode === 'gp' ? this.order.length : null;
   }
 
   /** Points are kept in Grand Prix and Loser-picks (a single race or a Knockout has no standings). */
@@ -130,8 +132,8 @@ export class Series {
     this.racesDone++;
     this.stage = 'between';
     if (this.mode === 'gp') {
-      if (this.racesDone >= this.trackCount) this.stage = 'over';
-      else this.trackIndex = this.racesDone; // tracks in list order
+      if (this.racesDone >= this.order.length) this.stage = 'over';
+      else this.trackIndex = this.order[this.racesDone];
     }
   }
 

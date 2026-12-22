@@ -103,6 +103,8 @@ export interface KartState {
   shrinkTotal: number;
   /** Seconds the lightning cloud and bolt are still shown over this kart (the strike itself). */
   zapTime: number;
+  /** Sip Kart: seconds left of taking a sip (slower, and the host's autopilot steers). */
+  sipTime: number;
   /** Seconds left of being squashed flat by a full-size kart that drove over a shrunk one. */
   squashTime: number;
   /** Seconds left of being a rocket (0 = normal kart). While > 0 the item system drives the kart. */
@@ -157,6 +159,7 @@ export function createKart(x: number, z: number, heading: number, y = 0): KartSt
     shrinkTime: 0,
     shrinkTotal: 0,
     zapTime: 0,
+    sipTime: 0,
     squashTime: 0,
     rocketTime: 0,
     flight: null,
@@ -255,6 +258,7 @@ export function shrinkSize(age: number, left: number): number {
 /** Count down the Storm / squash timers of a kart and update its `size`. Called every tick by the World (any phase of driving). */
 export function stepSize(k: KartState, dt: number): void {
   k.zapTime = Math.max(0, k.zapTime - dt);
+  k.sipTime = Math.max(0, k.sipTime - dt);
   k.squashTime = Math.max(0, k.squashTime - dt);
   if (k.shrinkTime > 0) {
     k.shrinkTime = Math.max(0, k.shrinkTime - dt);

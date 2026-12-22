@@ -7,6 +7,8 @@
  * gives us our slot back.
  */
 import './controller.css';
+import { CUPS } from '../shared/cups';
+import { paintItemIcon } from '../shared/itemIcons';
 import { colorHex } from '../shared/colors';
 import { PeerControllerTransport } from '../shared/net/peerTransport';
 import { LinkFailedError, RoomNotFoundError, SignalingError, type Link } from '../shared/net/transport';
@@ -351,6 +353,8 @@ const seriesMenu = new SeriesMenu({
   setTrack: (track) => link?.sendEvent({ t: 'setup', track }),
   pick: (track) => link?.sendEvent({ t: 'pick', track }),
   stop: () => link?.sendEvent({ t: 'series', act: 'stop' }),
+  setCup: (cup) => link?.sendEvent({ t: 'setup', cup }),
+  setSip: (sip) => link?.sendEvent({ t: 'setup', sip }),
   finish: (track) => link?.sendEvent({ t: 'setup', ...(track !== undefined ? { track } : {}), done: true }),
 });
 $('stage').appendChild(seriesMenu.root);
@@ -383,7 +387,9 @@ function updateSeriesUi() {
   };
 
   // Ask the host for the track pictures when we get a say in the track choice.
-  const forced = forcedChoice(s, mySlot);
+  // (P1 is asked for the mode only after choosing a name, driver and kart: first who you are, then what to race.)
+  const asked = forcedChoice(s, mySlot);
+  const forced = asked === 'setup' && flow.currentStage !== 'ready' ? null : asked;
   const mayChoose = (isOwner && s.stage === 'menu') || (isPicker && s.stage === 'between') || forced !== null;
   // (Retried at most every 1.5 s while we still have none: the host only answers whoever may choose right now.)
   if (mayChoose && !trackCards && performance.now() - cardsRequestedAt > 1500) {
@@ -404,7 +410,7 @@ function updateSeriesUi() {
     const trackName = trackCards?.[s.track]?.name;
     if (isOwner) {
       text.textContent = '';
-      addBtn(`${MODE_SHORT[s.mode]}${s.mode !== 'gp' && trackName ? ` · ${trackName}` : ''}  ▸`, () => seriesMenu.open('setup'));
+      addBtn(`${MODE_SHORT[s.mode]}${s.mode === 'gp' ? ` · ${CUPS[s.cup ?? 0].name}` : trackName ? ` · ${trackName}` : ''}  ▸`, () => seriesMenu.open('setup'));
     } else {
       text.textContent = s.pending ? `${nameOfSlot(s.owner)} is choosing…` : `${MODE_SHORT[s.mode]} · ${nameOfSlot(s.owner)} chooses`;
     }
@@ -569,6 +575,7 @@ function handleHostMessage(msg: HostToController) {
       flow.applyHost(e.stage, e.name, e.loadout);
       updateFlowVisibility(); // (in the lobby, being locked in at READY switches the screen to CHANGE / READY)
       updateReadyButton();
+      if (e.stage !== was) updateSeriesUi();
       if (e.stage !== was && e.stage !== 'name') {
         // Remember the name and picks for next time (like the other settings).
         prefs.name = e.name;
@@ -581,6 +588,7 @@ function handleHostMessage(msg: HostToController) {
     case 'phase':
       phase = msg.phase;
       if (phase !== 'countdown') levelAsked = false;
+      if (phase !== 'race') $('sip-overlay').classList.add('hidden');
       updateLevelOverlay();
       if (phase === 'lobby') phoneMap.clear();
       if (phase === 'lobby' || phase === 'results') ready = false;
@@ -631,6 +639,9 @@ function handleHostMessage(msg: HostToController) {
       paused = msg.on === true;
       if (paused) touch.releaseAll();
       updateLevelOverlay();
+      break;
+    case 'sip':
+      if (typeof msg.seconds === 'number' && typeof msg.by === 'string') showSip(Math.min(15, msg.seconds), msg.by.slice(0, 20));
       break;
     case 'haptic':
       vibrate(msg.pattern);
@@ -798,6 +809,21 @@ $('flip-btn').addEventListener('click', () => {
   saveInverted(motion.steering.inverted);
   vibrate(20);
 });
+// --- Sip Kart: "take a sip" (the TV's autopilot drives meanwhile) ---------------------------------------
+let sipTimer = 0;
+function showSip(seconds: number, by: string) {
+  const el = $('sip-overlay');
+  $('sip-by').textContent = `Cheers from ${by}. Your kart is driving itself.`;
+  el.style.setProperty('--sip', `${seconds}s`);
+  el.classList.remove('hidden');
+  const c = $<HTMLCanvasElement>('sip-icon');
+  const g = c.getContext('2d')!;
+  g.clearRect(0, 0, c.width, c.height);
+  paintItemIcon(g, 'cheers', c.width, 0.3);
+  clearTimeout(sipTimer);
+  sipTimer = window.setTimeout(() => el.classList.add('hidden'), seconds * 1000);
+}
+
 // --- Level check (before every race) and the pause screen -----------------------------------------------
 // One overlay for both: hold the phone the way you want "straight ahead" to be, tap OK. That pose is the zero for the
 // whole race. (It used to be taken over and over during the countdown, so a phone lying on a table set a wrong zero.)

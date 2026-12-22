@@ -50,7 +50,7 @@ type Sim = ReturnType<typeof setup>;
 describe('Hunter and Decoy ids', () => {
   it('are appended at the end of the id list with names of their own', () => {
     expect(ITEM_IDS.slice(0, 8)).toEqual(['dash', 'slick', 'ricochet', 'seeker', 'nova', 'jumble', 'storm', 'rocket']);
-    expect(ITEM_IDS.slice(8)).toEqual(['hunter', 'decoy']);
+    expect(ITEM_IDS.slice(8)).toEqual(['hunter', 'decoy', 'cheers']);
     expect(ITEM_INFO.hunter.name).toBe('Hunter');
     expect(ITEM_INFO.decoy.name).toBe('Decoy');
   });
