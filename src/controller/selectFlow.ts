@@ -102,22 +102,22 @@ export class SelectFlow {
         <span class="sf-step"></span>
         <span class="sf-right">
           <span class="sf-dots">${SELECT_STAGES.map(() => '<i></i>').join('')}</span>
-          <button type="button" class="sf-gear" aria-label="Settings">⚙</button>
+          <button type="button" class="sf-gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4v6M8 14v6" /></svg></button>
         </span>
       </div>
       <section class="sf-screen" data-stage="name">
-        <label class="sf-name-label">YOUR NAME
+        <label class="sf-name-label">
           <input class="sf-name" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Player" />
         </label>
-        <button type="button" class="sf-next">NEXT</button>
+        <button type="button" class="sf-next">Next</button>
       </section>
       <section class="sf-screen" data-stage="character"></section>
       <section class="sf-screen" data-stage="kart"></section>
       <section class="sf-screen" data-stage="ready">
-        <div class="sf-ready-title">READY</div>
+        <div class="sf-ready-title">Ready</div>
         <div class="sf-who"></div>
         <div class="sf-ready-slot"></div>
-        <button type="button" class="sf-back sf-back-ready">BACK</button>
+        <button type="button" class="sf-back sf-back-ready">Back</button>
       </section>`;
     this.root = root;
     this.head = root.querySelector('.sf-me') as HTMLElement;
@@ -199,11 +199,11 @@ export class SelectFlow {
   }
 
   /** What the READY screen is for (see PostMode). `title` is the big word on it (default READY). */
-  setPost(mode: PostMode, title = 'READY'): void {
+  setPost(mode: PostMode, title = 'Ready'): void {
     this.post = mode;
     this.root.dataset.post = mode;
     this.readyTitle.textContent = title;
-    this.backBtn.textContent = mode === 'choose' ? 'CHANGE CHARACTER' : 'BACK';
+    this.backBtn.textContent = mode === 'choose' ? 'Change character' : 'Back';
     this.backBtn.classList.toggle('hidden', mode === 'wait'); // nothing to change while the next race comes by itself
     this.renderWho();
   }
@@ -262,7 +262,7 @@ export class SelectFlow {
       d.classList.toggle('now', i === rank);
     });
     this.nameNext.disabled = this.nameInput.value.trim() === '';
-    this.stepTitle.textContent = STEP_TITLES[this.stage];
+    this.stepTitle.textContent = this.stage === 'ready' ? '' : STEP_TITLES[this.stage];
     if (!this.visible) return;
     if (this.stage === 'character' || this.stage === 'kart') this.browse[this.stage].show(this.loadout);
     this.renderWho();
@@ -349,8 +349,8 @@ class BrowseView {
       </div>
       <div class="sf-strip"></div>
       <div class="sf-foot">
-        <button type="button" class="sf-back">BACK</button>
-        <button type="button" class="sf-confirm">${what === 'character' ? 'THIS ONE' : 'LET’S GO'}</button>
+        <button type="button" class="sf-back">Back</button>
+        <button type="button" class="sf-confirm">Pick</button>
       </div>`;
     this.hero = el.querySelector('.sf-hero') as HTMLCanvasElement;
     this.title = el.querySelector('.sf-title') as HTMLElement;

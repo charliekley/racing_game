@@ -106,6 +106,6 @@ export class PhoneMap {
       const slot = this.dots[i];
       dots.push({ x: this.dots[i + 1], z: this.dots[i + 2], color: botColors?.get(slot) ?? this.colorOf(slot), own: slot === this.me });
     }
-    this.cache.draw(this.ctx, size, this.data, dots, { panel: 'rounded', fit: 0.78, panelColor: '#0c0f1f' });
+    this.cache.draw(this.ctx, size, this.data, dots, { panel: 'rounded', fit: 0.88, panelColor: '#14161c' });
   }
 }

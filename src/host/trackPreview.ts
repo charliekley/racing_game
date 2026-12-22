@@ -73,7 +73,7 @@ export class TrackPreview {
     canvas.width = 176;
     canvas.height = 104;
     const ctx = canvas.getContext('2d')!;
-    drawMap(ctx, { w: canvas.width, h: canvas.height }, entry.data, [], { panel: 'rounded', panelColor: '#151a3a', fit: 0.88 });
+    drawMap(ctx, { w: canvas.width, h: canvas.height }, entry.data, [], { panel: 'rounded', panelColor: '#0f1116', fit: 0.88 });
     let img = this.shots.get(def.name);
     if (!img) {
       img = this.mapImgs.get(def.name) ?? encodeImage(canvas);
@@ -137,6 +137,6 @@ export class TrackPreview {
     }
     const size = { w: this.canvas.width, h: this.canvas.height };
     this.ctx.clearRect(0, 0, size.w, size.h);
-    drawMap(this.ctx, size, entry.data, [], { panel: 'rounded', panelColor: '#151a3a', fit: 0.88 });
+    drawMap(this.ctx, size, entry.data, [], { panel: 'rounded', panelColor: '#0f1116', fit: 0.88 });
   }
 }

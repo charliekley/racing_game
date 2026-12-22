@@ -1,35 +1,8 @@
-/* Race modes on the TV: lobby mode chips, results additions, podium, loser-picks strip (see seriesHost.ts). */
-
-/* --- Lobby: mode panel above the track panel --- */
-.mode-panel {
-  display: flex;
-  align-items: center;
-  gap: 1.2vw;
-  flex-wrap: wrap;
-  background: linear-gradient(90deg, #1d2350, #232a60);
-  border-radius: 18px;
-  padding: 0.8vh 1.2vw;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-}
-.mode-label { color: var(--muted); letter-spacing: 0.3em; font-size: clamp(11px, 1.6vh, 15px); font-weight: 700; }
-.mode-pills { display: flex; gap: 0.6vw; flex-wrap: wrap; }
-.mode-pill {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-radius: 99px;
-  padding: 0.5vh 1.1vw;
-  font: 800 clamp(12px, 2vh, 18px) system-ui, sans-serif;
-  cursor: pointer;
-}
-.mode-pill.on { background: #ffd23f; color: #2a1a00; border-color: #fff3b0; }
-.mode-note { color: var(--muted); font-size: clamp(11px, 1.8vh, 16px); }
-/* Grand Prix plays every track, so the single-track picker is dimmed. */
-.track-panel.gp #track-map, .track-panel.gp #track-shot, .track-panel.gp .track-name { opacity: 0.45; }
+/* Race modes on the TV: results additions, podium, loser-picks strip (see seriesHost.ts). */
 
 /* --- Results: points column + running standings --- */
 .res-list.with-pts .res-row { grid-template-columns: 4.2em 1.2em 1fr auto auto auto; }
-.res-pts { font-weight: 900; color: #3ddc84; min-width: 2.6em; text-align: right; }
+.res-pts { font-weight: 800; color: var(--accent); min-width: 2.6em; text-align: right; }
 .res-standings { display: flex; flex-wrap: wrap; gap: 0.8vw; justify-content: center; margin-top: 2vh; animation: res-row 0.5s ease-out 1.4s both; }
 .res-chip {
   display: inline-flex;
@@ -38,15 +11,15 @@
   padding: 0.5vh 1vw;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.08);
-  border: 2px solid var(--slot-color, #888);
   font-size: clamp(13px, 2.4vh, 24px);
-  font-weight: 800;
+  font-weight: 700;
 }
+.res-chip::before { content: ''; width: 0.6em; height: 0.6em; border-radius: 50%; background: var(--slot-color, #888); }
 .res-chip b { color: #ffd23f; }
 .res-chip em { font-style: normal; color: var(--muted); font-size: 0.8em; }
 
 /* --- Podium (final screen) --- */
-.series-layer { z-index: 40; background: rgba(8, 8, 28, 0.97); }
+.series-layer { z-index: 40; background: rgba(20, 22, 28, 0.97); }
 .series-layer.hidden, .pick-layer.hidden { display: none; }
 .podium-box { text-align: center; }
 .podium-steps { display: flex; justify-content: center; align-items: flex-end; gap: 1.2vw; height: 30vh; margin: 1vh 0 2vh; }
@@ -60,22 +33,13 @@
 
 /* --- Loser picks: tiles over the bottom of the results --- */
 .pick-layer { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; justify-content: center; pointer-events: none; }
-.pick-strip {
-  pointer-events: auto;
-  margin-bottom: 1.5vh;
-  padding: 1.2vh 1.6vw;
-  border-radius: 20px;
-  background: rgba(10, 12, 36, 0.94);
-  border: 3px solid #ffd23f;
-  text-align: center;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
-}
+.pick-strip { pointer-events: auto; margin-bottom: 1.5vh; padding: 1.6vh 1.6vw; border-radius: 16px; background: var(--card); text-align: center; }
 .pick-title { font-size: clamp(14px, 2.6vh, 26px); font-weight: 800; margin-bottom: 0.8vh; }
-.pick-title b { color: #ffd23f; }
+.pick-title b { color: var(--accent); }
 .pick-row { display: flex; gap: 1vw; justify-content: center; }
-.pick-tile { background: rgba(255, 255, 255, 0.07); color: #fff; border: 3px solid transparent; border-radius: 12px; padding: 0.6vh 0.6vw; cursor: pointer; font: 800 clamp(11px, 1.8vh, 16px) system-ui, sans-serif; display: flex; flex-direction: column; gap: 0.4vh; align-items: center; }
+.pick-tile { background: none; color: #fff; border: 0; border-radius: 10px; padding: 0.8vh 0.6vw; cursor: pointer; font: 800 clamp(11px, 1.8vh, 16px) system-ui, sans-serif; display: flex; flex-direction: column; gap: 0.4vh; align-items: center; }
 .pick-tile img { height: clamp(50px, 11vh, 110px); width: auto; border-radius: 8px; }
-.pick-tile.on { border-color: #ffd23f; background: rgba(255, 210, 63, 0.18); transform: scale(1.06); }
+.pick-tile.on { background: var(--accent); color: var(--on-accent); }
 .pick-hint { margin-top: 0.8vh; color: var(--muted); font-size: clamp(11px, 1.7vh, 15px); }
 
 /* While the pick strip is up, the results box moves to the top and tightens so the strip fits below it. */

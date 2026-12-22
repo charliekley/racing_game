@@ -31,7 +31,7 @@ export function quadrantLayout(players: number): QuadrantLayout {
 
 /** Short labels for the six stats (three letters, like the dials on an arcade cabinet). */
 export const STAT_LABELS: Record<StatKey, string> = {
-  speed: 'SPD', accel: 'ACC', handling: 'HND', weight: 'WGT', drift: 'DFT', offroad: 'OFF',
+  speed: 'Speed', accel: 'Accel', handling: 'Handling', weight: 'Weight', drift: 'Drift', offroad: 'Off-road',
 };
 
 export interface StatBar {
@@ -68,7 +68,7 @@ export function statBars(character: number, kart: number): StatBar[] {
 }
 
 /** Words for a weight class on the character card. */
-export const CLASS_LABEL = { light: 'LIGHT', medium: 'MEDIUM', heavy: 'HEAVY' } as const;
+export const CLASS_LABEL = { light: 'Light', medium: 'Medium', heavy: 'Heavy' } as const;
 
 /** Name of the body, for the kart card (kept here so the view does not need to know the list). */
 export const kartName = (kart: number): string => KART_BODIES[kart]?.name ?? '';

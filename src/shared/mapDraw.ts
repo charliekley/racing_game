@@ -95,7 +95,7 @@ export interface MapSize {
 }
 
 export interface MapOpts {
-  /** 'rect' = plain dark panel (TV); 'rounded' = rounded panel with a white border (phone). Default 'rect'. */
+  /** 'rect' = plain dark panel (TV); 'rounded' = rounded panel (phone). Default 'rect'. */
   panel?: 'rect' | 'rounded';
   /** Opaque panel colour. The "gap under a bridge" is painted with it, so it must be opaque. */
   panelColor?: string;
@@ -407,13 +407,9 @@ export function drawMapStatic(ctx: Ctx, size: MapSize, data: MapData, opts: MapO
   ctx.clearRect(0, 0, size.w, size.h);
   ctx.fillStyle = panelColor;
   if (opts.panel === 'rounded') {
-    const m = Math.min(size.w, size.h) * 0.05;
-    ctx.lineWidth = Math.min(size.w, size.h) * 0.035;
-    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
     ctx.beginPath();
-    ctx.roundRect(m, m, size.w - 2 * m, size.h - 2 * m, Math.min(size.w, size.h) * 0.14);
+    ctx.roundRect(0, 0, size.w, size.h, Math.min(size.w, size.h) * 0.1);
     ctx.fill();
-    ctx.stroke();
   } else {
     ctx.fillRect(0, 0, size.w, size.h);
   }

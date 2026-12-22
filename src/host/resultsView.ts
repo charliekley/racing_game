@@ -76,7 +76,7 @@ export function buildResults(
 
   const head = document.createElement('div');
   head.className = 'res-head';
-  head.innerHTML = '<div class="res-flag">RACE COMPLETE</div><h2>Results</h2><div class="res-track"></div>';
+  head.innerHTML = '<div class="res-flag"></div><h2>Results</h2><div class="res-track"></div>';
   head.querySelector('.res-track')!.textContent = trackName;
   if (extras) head.querySelector('.res-flag')!.textContent = extras.heading;
   else if (flag) head.querySelector('.res-flag')!.textContent = flag;
@@ -171,7 +171,7 @@ export function buildResults(
   };
   if (!extras) {
     // A single race: one button back to the lobby (it also happens by itself a few seconds after the podium).
-    actionsEl.append(mk('LOBBY', true, actions.changeTrack));
+    actionsEl.append(mk('Lobby', true, actions.changeTrack));
   } else {
     if (extras.primary) actionsEl.append(mk(extras.primary, true, actions.raceAgain));
     actionsEl.append(mk(extras.secondary, false, actions.changeTrack));
@@ -191,7 +191,7 @@ export function buildResults(
     const next = document.createElement('div');
     next.className = 'res-next';
     const label = document.createElement('span');
-    label.textContent = 'NEXT RACE';
+    label.textContent = 'Next race';
     const num = document.createElement('b');
     num.textContent = String(Math.ceil(secs));
     const bar = document.createElement('i');

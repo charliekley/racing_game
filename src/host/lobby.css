@@ -1,217 +1,84 @@
-/* =====================================================================
-   Polished title screen + lobby. Imported LAST from host.css, so these
-   rules override the basic lobby styles there.
-   ===================================================================== */
-html, body {
-  background:
-    radial-gradient(circle at 20% 10%, rgba(255, 79, 163, 0.22), transparent 40%),
-    radial-gradient(circle at 85% 90%, rgba(58, 134, 255, 0.25), transparent 45%),
-    radial-gradient(circle at 30% 20%, #26306b 0%, var(--bg) 65%);
-}
-#app { gap: 1.4vh; }
+/*
+ * The TV lobby: join code on the left, mode + track along the top, one field per player in the middle.
+ *
+ * The look, shared with the phone (controller.css): flat surfaces on a near-black ground, one yellow accent for
+ * "chosen / go", and the players' own colours as the only other colour. No gradients, glows or outlines.
+ * Colours come from the variables in host.css.
+ */
+#app { padding: 2.4vh 2vw 2vh; gap: 1.6vh; }
 
-/* Animated logo: each letter bounces in turn. */
-.title { display: flex; flex-direction: column; align-items: center; gap: 0.4vh; position: relative; }
-.logo { margin: 0; display: flex; gap: 0.5em; font-size: clamp(34px, 8vh, 92px); line-height: 1; letter-spacing: 0; background: none; color: inherit; }
-.logo-word { display: flex; }
-.logo i {
-  font: italic 900 1em 'Arial Black', Impact, system-ui, sans-serif;
-  display: inline-block;
-  color: #fff;
-  -webkit-text-stroke: 0.13em #1a1030;
-  paint-order: stroke fill;
-  text-shadow: 0 0.09em 0 var(--c, #ff4fa3), 0 0.2em 0.35em rgba(0, 0, 0, 0.5);
-  animation: logo-bounce 2.4s ease-in-out infinite;
-  animation-delay: calc(var(--n) * 0.12s);
-}
-.logo i:nth-child(1) { --n: 0; --c: #ff4d6d; }
-.logo i:nth-child(2) { --n: 1; --c: #ffbe0b; }
-.logo i:nth-child(3) { --n: 2; --c: #3ddc84; }
-.logo i:nth-child(4) { --n: 3; --c: #3a86ff; }
-.logo-word:nth-child(2) i:nth-child(1) { --n: 4; --c: #c77dff; }
-.logo-word:nth-child(2) i:nth-child(2) { --n: 5; --c: #ff7a1a; }
-.logo-word:nth-child(2) i:nth-child(3) { --n: 6; --c: #14b8b8; }
-.logo-word:nth-child(2) i:nth-child(4) { --n: 7; --c: #ff4fa3; }
-@keyframes logo-bounce {
-  0%, 55%, 100% { transform: translateY(0) rotate(0); }
-  25% { transform: translateY(-0.18em) rotate(-4deg); }
-  40% { transform: translateY(0.02em) rotate(2deg); }
-}
-.checker {
-  width: min(560px, 60vw);
-  height: clamp(6px, 1.2vh, 14px);
-  border-radius: 4px;
-  background: repeating-conic-gradient(#fff 0 25%, #1a1030 0 50%) 0 0 / clamp(12px, 2.4vh, 28px) clamp(12px, 2.4vh, 28px);
-  animation: checker-slide 1.2s linear infinite;
-  opacity: 0.9;
-}
-@keyframes checker-slide { to { background-position: clamp(12px, 2.4vh, 28px) 0; } }
-.subtitle { margin: 0.2em 0 0; }
+.title { display: flex; align-items: center; justify-content: space-between; }
+/* The wordmark: "Tilt" is tilted. */
+.logo { margin: 0; font-size: clamp(24px, 5vh, 56px); font-weight: 900; line-height: 1; letter-spacing: -0.03em; color: var(--text); }
+.logo span { display: inline-block; transform: rotate(-9deg); transform-origin: 60% 70%; color: var(--accent); }
 
-/* Join panel: framed QR and a tiled room code. */
-.join-panel { background: linear-gradient(180deg, #1d2350, #141838); border: 2px solid rgba(255, 255, 255, 0.1); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4); }
-.qr-frame { padding: 10px; background: #fff; border-radius: 16px; box-shadow: 0 0 0 5px #ffbe0b, 0 0 30px rgba(255, 190, 11, 0.4); }
-#qr { border-radius: 8px; display: block; }
-.room-code {
-  background: #0b0e24;
-  border: 2px solid rgba(255, 255, 255, 0.15);
-  border-radius: 14px;
-  padding: 0 0.3em 0 0.4em;
-  color: #ffd23f;
-  text-shadow: 0 0 18px rgba(255, 210, 63, 0.5);
-}
+.lobby { flex: 1; display: grid; grid-template-columns: minmax(150px, 15vw) minmax(0, 1fr); gap: 1.4vw; min-height: 0; }
 
-/* Right column: track picker on top, four player cards below. */
-.right-col { display: flex; flex-direction: column; gap: 1.6vh; min-height: 0; }
-.track-panel {
-  display: flex;
-  align-items: center;
-  gap: 1.2vw;
-  background: linear-gradient(90deg, #1d2350, #232a60);
-  border-radius: 18px;
-  padding: 1vh 1.2vw;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-}
-#track-map { height: clamp(70px, 14vh, 150px); width: auto; aspect-ratio: 220 / 130; border-radius: 10px; }
-/* The rendered course picture replaces the flat map once it is ready (trackPreview.ts). */
-#track-shot { height: clamp(70px, 14vh, 150px); width: auto; aspect-ratio: 208 / 120; border-radius: 10px; object-fit: cover; }
-#track-map[hidden], #track-shot[hidden] { display: none; }
-.track-info { flex: 1; min-width: 0; }
-.track-label { color: var(--muted); letter-spacing: 0.3em; font-size: clamp(11px, 1.6vh, 15px); font-weight: 700; }
-.track-name {
-  font: italic 900 clamp(22px, 4.4vh, 46px) 'Arial Black', Impact, system-ui, sans-serif;
-  color: #fff;
-  -webkit-text-stroke: 0.1em #1a1030;
-  paint-order: stroke fill;
-  text-shadow: 0 0.08em 0 #3a86ff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.track-name.swap { animation: track-swap 0.35s cubic-bezier(0.2, 1.6, 0.4, 1); }
-@keyframes track-swap { from { transform: translateX(-14px) scale(0.95); opacity: 0; } }
-.track-meta { color: var(--muted); font-size: clamp(12px, 2vh, 18px); }
-.arrow { background: rgba(255, 255, 255, 0.08); color: #fff; border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 12px; width: 44px; height: 44px; cursor: pointer; font-size: 16px; transition: transform 0.1s, background 0.1s; }
-.arrow:hover { background: rgba(255, 255, 255, 0.2); transform: scale(1.1); }
-.slots { flex: 1; }
-
-/* Player cards. */
-.slot { background: linear-gradient(160deg, #2a3268, #1e2450); border-left-width: 12px; animation: card-in 0.4s cubic-bezier(0.2, 1.5, 0.4, 1) both; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); }
-@keyframes card-in { from { transform: scale(0.85); opacity: 0; } }
-.slot.empty { background: rgba(255, 255, 255, 0.04); border: 2px dashed rgba(255, 255, 255, 0.18); box-shadow: none; animation: none; }
-.slot.ready { box-shadow: 0 0 0 3px var(--good) inset, 0 0 24px rgba(61, 220, 132, 0.35); }
-.slot-num { background: var(--slot-color, #444); color: #fff; border-radius: 8px; padding: 0 0.5em; }
-.slot-kart { display: flex; align-items: center; gap: 0.5em; font-size: clamp(12px, 1.9vh, 18px); color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; font-weight: 700; }
-.kart-swatch { width: 1.6em; height: 0.8em; border-radius: 0.3em 0.9em 0.3em 0.9em; background: var(--slot-color, #888); box-shadow: 0 0 8px var(--slot-color, #888); }
-.banner { animation: banner-pop 0.4s cubic-bezier(0.2, 1.6, 0.4, 1); }
-@keyframes banner-pop { from { transform: scale(0.8); opacity: 0; } }
-
-/* =====================================================================
-   Selection layout: the player quadrants (select.css) are the centre of the
-   lobby, so the title, the join panel and the track/mode row are compact.
-   The QR code and room code stay on the left so phones can always join.
-   ===================================================================== */
-.title .subtitle { display: none; }
-.logo { font-size: clamp(22px, 4.6vh, 52px); }
-.checker { height: clamp(4px, 0.8vh, 8px); }
-.lobby { grid-template-columns: minmax(150px, 15vw) 1fr; gap: 1.4vw; }
-.join-panel { padding: 1.2vh 0.8vw; gap: 0.8vh; }
-.qr-frame { padding: 6px; border-radius: 12px; box-shadow: 0 0 0 4px #ffbe0b, 0 0 24px rgba(255, 190, 11, 0.35); }
+/* --- Join: code and QR, readable from the sofa --- */
+.join-panel { display: flex; flex-direction: column; justify-content: center; gap: 1.2vh; min-width: 0; }
+.qr-frame { background: #fff; border-radius: 12px; padding: 8px; }
 /* (the QR library writes its own pixel size on the canvas, so !important) */
-#qr { width: min(100%, 22vh) !important; height: auto !important; }
-.room-code { font-size: clamp(24px, 5vh, 56px); border-radius: 10px; letter-spacing: 0.08em; }
-.room-label { letter-spacing: 0.2em; }
-.join-url { font-size: clamp(9px, 1.3vh, 12px); }
-.right-col { gap: 1vh; }
-.top-row { display: flex; gap: 1vw; min-height: 0; }
-.top-row .mode-panel { flex: 1.5 1 0; }
-.top-row .track-panel { flex: 1 1 0; }
-.top-row .mode-panel, .top-row .track-panel { min-width: 0; padding: 0.6vh 0.9vw; border-radius: 14px; }
-.top-row .mode-panel { flex-wrap: nowrap; }
-.top-row .mode-note { display: none; }
-.top-row .mode-label { white-space: nowrap; }
-.top-row .mode-pills { flex-wrap: nowrap; }
-.top-row .mode-pill { padding: 0.3vh 0.7vw; white-space: nowrap; font-size: clamp(11px, 1.7vh, 16px); }
-#track-map, #track-shot { height: clamp(40px, 8vh, 90px); }
-.track-meta { display: none; }
-.track-name { font-size: clamp(16px, 3.2vh, 34px); }
-.arrow { width: 34px; height: 34px; }
+#qr { display: block; width: 100% !important; height: auto !important; aspect-ratio: 1; }
+.room-label { margin-top: 1vh; color: var(--muted); font-size: clamp(13px, 2vh, 20px); }
+.room-code { font-size: clamp(34px, 7.4vh, 84px); font-weight: 900; line-height: 0.95; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.join-url { color: var(--muted); font-size: clamp(10px, 1.4vh, 13px); word-break: break-all; text-decoration: none; }
+.net-status { display: flex; align-items: center; gap: 0.5em; font-size: clamp(12px, 1.7vh, 16px); color: var(--muted); }
+.net-status::before { content: ''; width: 0.6em; height: 0.6em; border-radius: 50%; background: currentColor; flex: none; }
+.net-status.ok { color: var(--good); }
+.net-status.warn { color: var(--warn); }
+.net-status.bad { color: var(--bad); }
+
+/* --- Mode and track: one row --- */
+.right-col { display: flex; flex-direction: column; gap: 1.4vh; min-width: 0; min-height: 0; }
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 2vw; }
+.mode-panel { display: flex; align-items: center; gap: 0.8vw; min-width: 0; }
+.mode-label, .mode-note { display: none; }
+.mode-pills { display: flex; padding: 0.4vh; background: var(--card); border-radius: 10px; }
+.mode-pill { border: 0; border-radius: 8px; background: none; color: var(--muted); padding: 0.9vh 1.1vw; font: 700 clamp(13px, 2vh, 20px) var(--font); white-space: nowrap; cursor: pointer; }
+.mode-pill:hover { color: var(--text); }
+.mode-pill.on { background: var(--accent); color: var(--on-accent); }
+/* Sip Kart: a switch, not a mode (the knob is drawn with ::before). */
+.sip-pill { display: flex; align-items: center; gap: 0.6em; }
+.sip-pill::before { content: ''; width: 2.1em; height: 1.2em; border-radius: 99px; background: radial-gradient(circle at 0.6em 50%, #fff 0.4em, transparent 0.44em) var(--line); }
+.sip-pill.on { background: none; color: var(--text); }
+.sip-pill.on::before { background: radial-gradient(circle at 1.5em 50%, var(--on-accent) 0.4em, transparent 0.44em) var(--accent); }
+
+.track-panel { display: flex; align-items: center; gap: 0.7vw; min-width: 0; }
+#track-map, #track-shot { height: clamp(46px, 9vh, 100px); width: auto; border-radius: 8px; object-fit: cover; }
+#track-map { aspect-ratio: 220 / 130; }
+#track-shot { aspect-ratio: 208 / 120; }
+#track-map[hidden], #track-shot[hidden] { display: none; }
+.track-info { width: clamp(150px, 17vw, 340px); min-width: 0; }
+.track-label { display: none; }
+.track-name { font-size: clamp(17px, 3.1vh, 34px); font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-meta { color: var(--muted); font-size: clamp(12px, 1.7vh, 17px); line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.track-name.swap { animation: track-swap 0.2s ease-out; }
+@keyframes track-swap { from { opacity: 0; } }
+.arrow { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font: 700 24px/1 var(--font); padding: 0 0 4px; cursor: pointer; }
+.arrow:hover { background: var(--line); }
+
 /* The old player cards stay in the page for the debug readout but are not shown. */
 .slots { display: none; }
-.lobby-hint { font-size: clamp(11px, 1.7vh, 16px); }
+.lobby-hint { color: var(--muted); font-size: clamp(12px, 1.8vh, 18px); }
+.lobby-hint:empty { display: none; }
+.banner { position: absolute; left: 50%; bottom: 3vh; transform: translateX(-50%); z-index: 5; padding: 1.4vh 3vh; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: clamp(18px, 3vh, 34px); font-weight: 800; }
 
-/* =====================================================================
-   Settings button (top right of the lobby) and the settings panel.
-   ===================================================================== */
-.settings-open {
-  position: absolute;
-  right: 0;
-  top: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 99px;
-  padding: 0.35em 1em 0.35em 0.8em;
-  color: var(--text);
-  font: 600 clamp(12px, 1.8vh, 16px) system-ui, sans-serif;
-  cursor: pointer;
-}
-.settings-open:hover { background: rgba(255, 255, 255, 0.18); }
-.settings-open .gear { font-size: 1.4em; line-height: 1; }
-.settings-open .summary { color: var(--muted); font-weight: 500; }
-
-.settings-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(8, 10, 28, 0.72);
-}
+/* --- Settings --- */
+.settings-open { display: flex; align-items: baseline; gap: 1em; border: 0; border-radius: 8px; background: none; color: var(--text); padding: 0.4em 0; font: 500 clamp(13px, 2vh, 18px) var(--font); cursor: pointer; }
+.settings-open .summary { color: var(--muted); }
+.settings-open b { font-weight: 700; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 0.3em; }
+.settings-open:hover b { text-decoration-color: var(--accent); }
+.settings-overlay { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(8, 9, 12, 0.8); }
 .settings-overlay.hidden { display: none; }
-.settings-box {
-  width: min(640px, 92vw);
-  max-height: 92vh;
-  overflow: auto;
-  background: linear-gradient(180deg, #232a60, #161a40);
-  border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: 20px;
-  padding: clamp(14px, 3vh, 30px) clamp(16px, 3vw, 34px);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
-  display: flex;
-  flex-direction: column;
-  gap: clamp(10px, 2vh, 18px);
-}
-.settings-box h2 { margin: 0; letter-spacing: 0.3em; color: var(--muted); font-size: clamp(14px, 2.2vh, 20px); }
-.settings-rows { display: flex; flex-direction: column; gap: clamp(8px, 1.6vh, 14px); }
-.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.settings-box { width: min(680px, 92vw); max-height: 92vh; overflow: auto; background: var(--card); border-radius: 16px; padding: clamp(18px, 4vh, 40px); display: flex; flex-direction: column; gap: clamp(12px, 2.6vh, 24px); }
+.settings-box h2 { margin: 0; font-size: clamp(22px, 4vh, 40px); font-weight: 800; letter-spacing: -0.02em; }
+.settings-rows { display: flex; flex-direction: column; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 1.3vh 0; border-top: 1px solid var(--line); }
 .settings-text { display: flex; flex-direction: column; min-width: 0; }
-.settings-text b { font-size: clamp(16px, 2.6vh, 24px); color: #fff; }
-.settings-text small { color: var(--muted); font-size: clamp(11px, 1.7vh, 15px); }
-.settings-choices { display: flex; gap: 8px; flex: none; }
-.settings-choices button {
-  min-width: 4.2em;
-  padding: 0.5em 1em;
-  border-radius: 12px;
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
-  font: 700 clamp(13px, 2vh, 18px) system-ui, sans-serif;
-  cursor: pointer;
-}
-.settings-choices button:hover { background: rgba(255, 255, 255, 0.18); }
-.settings-choices button.on { background: #ffd23f; color: #2a1a00; border-color: #fff3b0; }
-.settings-close {
-  align-self: flex-end;
-  padding: 0.55em 1.8em;
-  border-radius: 12px;
-  border: 2px solid #b9ffd5;
-  background: linear-gradient(180deg, #3ddc84, #1fa862);
-  color: #04301a;
-  font: 800 clamp(13px, 2vh, 18px) system-ui, sans-serif;
-  letter-spacing: 0.1em;
-  cursor: pointer;
-}
+.settings-text b { font-size: clamp(15px, 2.3vh, 21px); }
+.settings-text small { color: var(--muted); font-size: clamp(12px, 1.7vh, 15px); }
+.settings-choices { display: flex; flex: none; background: var(--bg); border-radius: 10px; padding: 4px; }
+.settings-choices button { min-width: 3.6em; padding: 0.5em 0.9em; border: 0; border-radius: 7px; background: none; color: var(--muted); font: 700 clamp(13px, 1.9vh, 17px) var(--font); cursor: pointer; }
+.settings-choices button:hover { color: var(--text); }
+.settings-choices button.on { background: var(--accent); color: var(--on-accent); }
+.settings-close { align-self: flex-end; padding: 0.6em 1.8em; border: 0; border-radius: 10px; background: var(--text); color: var(--bg); font: 800 clamp(14px, 2vh, 18px) var(--font); cursor: pointer; }

@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 40%, rgba(40, 30, 100, 0.55), rgba(8, 8, 28, 0.9));
+  background: rgba(10, 11, 15, 0.72);
   pointer-events: auto;
   z-index: 20; /* above every player HUD */
   overflow: hidden;
@@ -19,28 +19,18 @@
   z-index: 1;
   width: min(900px, 92vw);
   padding: 3vh 3vw;
-  border-radius: 28px;
-  background: linear-gradient(160deg, rgba(38, 44, 100, 0.96), rgba(18, 20, 52, 0.96));
-  border: 3px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 6px rgba(255, 210, 63, 0.12);
+  border-radius: 18px;
+  background: rgba(24, 27, 34, 0.97);
   font-style: normal;
   text-shadow: none;
-  animation: res-box 0.6s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+  animation: res-box 0.35s ease-out both;
 }
-@keyframes res-box { from { transform: scale(0.7) translateY(40px); opacity: 0; } }
+@keyframes res-box { from { transform: translateY(24px); opacity: 0; } }
 
-.res-head { text-align: center; margin-bottom: 2vh; }
-.res-flag { letter-spacing: 0.45em; font-size: clamp(11px, 1.8vh, 18px); color: var(--muted); font-weight: 800; }
-.results-box h2 {
-  margin: 0.1em 0 0;
-  font: italic 900 clamp(34px, 8vh, 84px) 'Arial Black', Impact, system-ui, sans-serif;
-  color: #ffd23f;
-  -webkit-text-stroke: 0.09em #7a2b00;
-  paint-order: stroke fill;
-  text-shadow: 0 0.08em 0 #7a2b00;
-  letter-spacing: 0.04em;
-}
-.res-track { color: var(--muted); font-size: clamp(14px, 2.4vh, 24px); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.res-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0 1.4em; margin-bottom: 2vh; }
+.res-flag { order: 2; font-size: clamp(13px, 2.2vh, 22px); color: var(--muted); font-weight: 600; }
+.results-box h2 { margin: 0; font: 800 clamp(28px, 5.6vh, 60px)/1.05 var(--font); letter-spacing: -0.03em; color: var(--text); }
+.res-track { order: 3; color: var(--muted); font-size: clamp(13px, 2.2vh, 22px); font-weight: 600; }
 
 .res-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1vh; }
 .res-row {
@@ -50,9 +40,8 @@
   align-items: center;
   gap: 0.8em;
   padding: 1vh 1.4vw;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.07);
-  border-left: 10px solid var(--slot-color, #888);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--slot-color, #888) 22%, #20232c);
   font-size: clamp(16px, 3.4vh, 34px);
   font-variant-numeric: tabular-nums;
   opacity: 0;
@@ -69,15 +58,13 @@
 }
 /* Used by other things that simply slide in (the buttons). */
 @keyframes res-row { from { transform: translateX(80px); opacity: 0; } to { transform: none; opacity: 1; } }
-.res-row.winner {
-  background: linear-gradient(90deg, rgba(255, 210, 63, 0.3), rgba(255, 210, 63, 0.08));
-  box-shadow: 0 0 0 3px #ffd23f inset, 0 0 28px rgba(255, 210, 63, 0.35);
-}
+.res-row.winner { background: var(--accent); color: var(--on-accent); }
+.res-row.winner :is(.res-place, .res-pts, .res-time, .res-kart, .res-crown, .fin-pts, .res-name, .res-best) { color: inherit; }
 .res-row.dnf { --final-opacity: 0.6; }
-.res-place { font: italic 900 1.4em 'Arial Black', Impact, sans-serif; color: #ffd23f; line-height: 1; }
+.res-place { font: 900 1.25em var(--font); color: inherit; line-height: 1; }
 .res-place sup { font-size: 0.45em; margin-left: 0.1em; }
 .res-row:not(.winner) .res-place { color: #fff; opacity: 0.85; }
-.res-dot { width: 0.9em; height: 0.9em; border-radius: 50%; background: var(--slot-color, #888); box-shadow: 0 0 0.6em var(--slot-color, #888); }
+.res-dot { width: 0.9em; height: 0.9em; border-radius: 50%; background: var(--slot-color, #888); }
 /* RACERS 8 / 12: a long list, so tighter rows and no second line under the name. */
 .res-list.many { gap: 0.35vh; }
 .res-list.many .res-row { font-size: clamp(11px, 2.3vh, 22px); padding: 0.35vh 1.2vw; }
@@ -88,33 +75,19 @@
 .res-name { display: flex; align-items: baseline; gap: 0.35em; min-width: 0; font-weight: 800; }
 .res-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Crown + race wins next to a name (shared/wins.ts crownLabel); empty = nothing shown. */
-.res-crown { flex: none; font-size: 0.72em; font-weight: 900; color: #ffd23f; white-space: nowrap; }
+.res-crown { flex: none; font-size: 0.72em; font-weight: 900; color: var(--accent); white-space: nowrap; }
 .res-crown:empty { display: none; }
-.res-kart { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.45em; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; }
+.res-kart { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.5em; color: var(--muted); font-weight: 500; }
 .res-time { font-weight: 800; }
 .res-best { font-size: 0.65em; color: var(--muted); min-width: 5.6em; text-align: right; }
-.res-best.fastest { color: #c77dff; font-weight: 800; }
-.res-best.fastest::before { content: '\26A1 '; }
-/* Winner gets a little crown drawn with CSS borders above the dot. */
-.res-row.winner .res-dot { position: relative; }
-.res-row.winner .res-dot::after { content: ''; position: absolute; left: 50%; top: -0.55em; transform: translateX(-50%); border: 0.35em solid transparent; border-bottom: 0.45em solid #ffd23f; border-top: 0; }
+.res-best.fastest { color: var(--accent); font-weight: 700; }
+.res-best.fastest::before { content: 'Fastest '; }
 
 .res-actions { display: flex; gap: 1.6vw; justify-content: center; margin-top: 3vh; animation: res-row 0.5s ease-out var(--delay, 1.6s) both; }
-.res-btn {
-  font: italic 900 clamp(14px, 2.6vh, 26px) 'Arial Black', Impact, system-ui, sans-serif;
-  letter-spacing: 0.05em;
-  padding: 0.9vh 2.2vw;
-  border-radius: 99px;
-  border: 3px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  cursor: pointer;
-  transition: transform 0.12s, background 0.12s;
-}
-.res-btn:hover { transform: scale(1.06); background: rgba(255, 255, 255, 0.18); }
-.res-btn.primary { background: linear-gradient(180deg, #3ddc84, #1fa862); border-color: #b9ffd5; color: #04301a; animation: res-pulse 1.4s ease-in-out infinite; }
+.res-btn { font: 800 clamp(14px, 2.4vh, 24px) var(--font); padding: 1.1vh 2.2vw; border-radius: 10px; border: 0; background: var(--line); color: var(--text); cursor: pointer; }
+.res-btn:hover { filter: brightness(1.15); }
+.res-btn.primary { background: var(--accent); color: var(--on-accent); }
 .res-btn kbd { font-size: 0.55em; vertical-align: middle; margin-left: 0.4em; }
-@keyframes res-pulse { 50% { box-shadow: 0 0 0 8px rgba(61, 220, 132, 0.25); } }
 .res-help { text-align: center; color: var(--muted); font-size: clamp(12px, 1.9vh, 18px); font-weight: 400; margin: 2vh 0 0; }
 
 .res-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
@@ -137,28 +110,26 @@
 .res-pts, .fin-pts { font-variant-numeric: tabular-nums; }
 
 /* Grand Prix: slim countdown to the next race, along the bottom of the box. */
-.res-next { display: flex; align-items: center; gap: 0.7em; margin-top: 2vh; font-size: clamp(12px, 2vh, 20px); font-weight: 800; letter-spacing: 0.2em; color: var(--muted); }
-.res-next b { color: #fff; font-size: 1.3em; min-width: 1.4em; text-align: right; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.res-next { display: flex; align-items: center; gap: 0.7em; margin-top: 2vh; font-size: clamp(12px, 2vh, 20px); font-weight: 600; color: var(--muted); }
+.res-next b { color: #fff; font-size: 1.3em; min-width: 1.4em; text-align: right; font-variant-numeric: tabular-nums; }
 .res-next i { flex: 1; height: 0.5em; border-radius: 99px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
-.res-next u { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3ddc84, #ffd23f); transform-origin: left center; animation: res-next-bar linear both; }
+.res-next u { display: block; height: 100%; border-radius: inherit; background: var(--accent); transform-origin: left center; animation: res-next-bar linear both; }
 @keyframes res-next-bar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 /* Final standings table (seriesView.ts buildPodium), next to the 3D podium. */
 .standings-box .res-list { margin-top: 0.5vh; }
 .fin-row { grid-template-columns: 2.2em 1.1em 1fr auto; }
 .fin-row .res-place { text-align: center; }
-.fin-pts { font-weight: 900; color: #3ddc84; text-align: right; min-width: 3.8em; }
-.fin-row.winner .fin-pts { color: #ffd23f; }
+.fin-pts { font-weight: 800; color: inherit; text-align: right; min-width: 3.8em; }
 
 /* 8 / 12 racers with points and a countdown: squeeze the head, chips and buttons so it all fits at 720p. */
 .results-box:has(.res-list.many) .res-head { margin-bottom: 1vh; }
-.results-box:has(.res-list.many) h2 { font-size: clamp(26px, 5.6vh, 60px); }
+.results-box:has(.res-list.many) h2 { font-size: clamp(24px, 4.6vh, 50px); }
 .results-box:has(.res-list.many) .res-standings { gap: 0.4vh 0.6vw; margin-top: 1vh; }
 .results-box:has(.res-list.many) .res-chip { font-size: clamp(10px, 1.8vh, 18px); padding: 0.2vh 0.7vw; }
 .results-box:has(.res-list.many) .res-next { margin-top: 1vh; }
 .results-box:has(.res-list.many) .res-btn { padding: 0.5vh 1.8vw; font-size: clamp(12px, 2.1vh, 22px); }
 .results-box:has(.res-list.many) .res-help { margin-top: 0.8vh; }
-.results-box:has(.res-list.many) .res-flag { font-size: clamp(10px, 1.5vh, 15px); }
 
 /* Less motion: no flips, slides, pops, confetti or pulses; the numbers are final straight away. */
 @media (prefers-reduced-motion: reduce) {

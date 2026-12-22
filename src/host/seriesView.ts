@@ -78,7 +78,7 @@ export function buildPodium(container: HTMLElement, rows: PodiumRow[], title: st
   actions.style.setProperty('--delay', `${(timing.end * 0.7).toFixed(2)}s`);
   const b = document.createElement('button');
   b.className = 'res-btn primary';
-  b.textContent = 'BACK TO MENU';
+  b.textContent = 'Back to lobby';
   b.addEventListener('click', onDone);
   actions.appendChild(b);
   box.appendChild(actions);

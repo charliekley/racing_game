@@ -262,11 +262,11 @@ export class SeriesHost {
     const total = s.raceTotal;
     const last = s.stage === 'over';
     return {
-      heading: total ? `${CUPS[this.cup].name.toUpperCase()} · RACE ${s.racesDone} OF ${total}` : `LOSER PICKS · RACE ${s.racesDone}`,
+      heading: total ? `${CUPS[this.cup].name} · Race ${s.racesDone} of ${total}` : `Loser picks · Race ${s.racesDone}`,
       gain: new Map(placings.map((p) => [p.slot, s.gainOf(p.slot)])),
       standings: this.standingRows().map((r) => ({ name: r.name, color: r.color, points: r.points, wins: r.wins })),
-      primary: s.mode === 'gp' ? (last ? 'PODIUM' : 'NEXT RACE') : '',
-      secondary: 'MENU',
+      primary: s.mode === 'gp' ? (last ? 'Podium' : 'Next race') : '',
+      secondary: 'Lobby',
       note: s.mode === 'gp' ? (last ? 'Final standings next' : `Next: ${this.d.tracks[s.trackIndex].name}`) : 'Last place picks the next track',
       // The scoreboard shows a countdown to the next Grand Prix race (the last race goes on to the podium instead).
       ...(kind === 'auto' ? { autoNextSeconds: GP_NEXT_RACE_SECONDS } : {}),
@@ -576,14 +576,14 @@ export class SeriesHost {
       if (this.pickedTrack !== null) {
         const next = document.createElement('div');
         next.className = 'pick-next';
-        next.textContent = `NEXT · ${cards[this.pickedTrack]?.name ?? ''}`;
+        next.textContent = `Next: ${cards[this.pickedTrack]?.name ?? ''}`;
         this.pickLayer.querySelector('.pick-strip')?.appendChild(next);
       }
     }
     this.podiumLayer.classList.toggle('hidden', !this.podium);
     if (this.podium && s) {
       const rows = this.standingRows().map((r) => ({ name: r.name, color: r.color, points: r.points, wins: r.wins }));
-      buildPodium(this.podiumLayer, rows, `${(s.mode === 'gp' ? CUPS[this.cup].name : MODE_NAMES[s.mode]).toUpperCase()} · ${s.racesDone} RACE${s.racesDone === 1 ? '' : 'S'}`, () => this.d.toLobby());
+      buildPodium(this.podiumLayer, rows, `${(s.mode === 'gp' ? CUPS[this.cup].name : MODE_NAMES[s.mode])} · ${s.racesDone} race${s.racesDone === 1 ? '' : 's'}`, () => this.d.toLobby());
     } else {
       this.podiumLayer.replaceChildren();
     }

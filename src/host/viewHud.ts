@@ -260,7 +260,7 @@ export class ViewHud {
     const el = document.createElement('div');
     el.className = 'hud-sip';
     el.style.setProperty('--sip', `${seconds}s`);
-    el.innerHTML = '<canvas width="220" height="220"></canvas><b>TAKE A SIP</b><span></span><i></i>';
+    el.innerHTML = '<canvas width="220" height="220"></canvas><b>Take a sip</b><span></span><i></i>';
     paintItemIcon(el.querySelector('canvas')!.getContext('2d')!, 'cheers', 220, 0.3);
     el.querySelector('span')!.textContent = `Cheers from ${by}`; // (a player's name: textContent, never HTML)
     this.root.querySelector('.hud-sip')?.remove();

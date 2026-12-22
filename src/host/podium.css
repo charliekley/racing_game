@@ -36,11 +36,9 @@
   left: 0;
   right: 0;
   text-align: center;
-  letter-spacing: 0.45em;
-  padding-left: 0.45em; /* balances the trailing letter space so it is really centred */
-  font-size: calc(var(--pu) * 0.85);
+  font-size: calc(var(--pu) * 1.1);
   font-weight: 800;
-  color: var(--muted, #9aa3d6);
+  color: var(--text);
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
 }
 
@@ -61,7 +59,7 @@
   font-weight: 900;
   font-size: calc(var(--pu) * 1.35);
   color: #fff;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55), 0 0 14px var(--slot-color, #888);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 .pod-name-text {
   min-width: 0;
@@ -71,13 +69,13 @@
   border-bottom: 0.18em solid var(--slot-color, #888);
   padding: 0 0.1em 0.05em;
 }
-.pod-crown { flex: none; font-size: 0.85em; color: #ffd23f; font-weight: 900; }
+.pod-crown { flex: none; font-size: 0.85em; color: var(--accent); font-weight: 900; }
 .pod-crown:empty { display: none; }
 .pod-pts {
   margin-top: 0.2em;
   font-weight: 800;
   font-size: calc(var(--pu) * 1.05);
-  color: #3ddc84;
+  color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
 .pod-label.place-1 .pod-name { font-size: calc(var(--pu) * 1.6); }
@@ -103,5 +101,5 @@
 /* While the podium is up, the scoreboard layer behind it gets a solid backdrop, so the podium stands in a clean
    "stage" instead of floating over the frozen race view (same colours as the podium dev page). */
 .results.beside-podium {
-  background: radial-gradient(circle at 25% 30%, #26306b 0%, #0f1226 65%);
+  background: var(--bg);
 }

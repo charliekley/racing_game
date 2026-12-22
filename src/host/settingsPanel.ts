@@ -28,9 +28,9 @@ export class SettingsPanel {
     root.className = 'settings-overlay hidden';
     root.innerHTML = `
       <div class="settings-box" role="dialog" aria-label="Settings">
-        <h2>SETTINGS</h2>
+        <h2>Settings</h2>
         <div class="settings-rows"></div>
-        <button type="button" class="settings-close">CLOSE</button>
+        <button type="button" class="settings-close">Done</button>
       </div>`;
     this.root = root;
     const list = root.querySelector('.settings-rows') as HTMLElement;

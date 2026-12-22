@@ -1,27 +1,23 @@
 @import './hud.css';
 @import './results.css';
-:root {
-  --bg: #0f1226;
-  --bg2: #1a1f3d;
-  --card: #232a52;
-  --text: #f4f5ff;
-  --muted: #9aa3d6;
-  --good: #3ddc84;
-  --warn: #ffbe0b;
-  --bad: #ff5a5f;
+:root { 
+  --bg: #14161c;
+  --card: #20232c;
+  --line: #353a47;
+  --text: #f6f6f3;
+  --muted: #a0a6b4;
+  --accent: #ffd23f; /* chosen, go */
+  --on-accent: #1b1705;
+  --good: #58d68d;
+  --warn: #ffb347;
+  --bad: #f0525a;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
-}
+ }
 
 * { box-sizing: border-box; }
 
-html, body {
-  margin: 0;
-  height: 100%;
-  background: radial-gradient(circle at 30% 20%, #26306b 0%, var(--bg) 60%);
-  color: var(--text);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  overflow: hidden;
-}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
 
 #app {
   height: 100%;
@@ -31,98 +27,13 @@ html, body {
   gap: 2vh;
 }
 
-.title { text-align: center; }
-.title h1 {
-  margin: 0;
-  font-size: clamp(32px, 6vh, 72px);
-  letter-spacing: 0.15em;
-  font-style: italic;
-  background: linear-gradient(90deg, #ffbe0b, #ff4fa3, #3a86ff);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.subtitle { margin: 0.3em 0 0; color: var(--muted); font-size: clamp(14px, 2vh, 22px); }
-
-.lobby {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(260px, 1fr) 2.2fr;
-  gap: 3vw;
-  min-height: 0;
-}
-
-.join-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg2);
-  border-radius: 20px;
-  padding: 2vh;
-  gap: 1vh;
-}
-#qr { background: #fff; border-radius: 12px; width: min(280px, 32vh); height: auto; aspect-ratio: 1; }
-.room-label { color: var(--muted); letter-spacing: 0.3em; font-size: clamp(12px, 1.8vh, 18px); }
-.room-code {
-  font-size: clamp(48px, 11vh, 120px);
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-}
-.join-url { color: var(--muted); font-size: 13px; word-break: break-all; text-align: center; }
-.net-status { font-size: 14px; color: var(--muted); }
-.net-status.ok { color: var(--good); }
-.net-status.warn { color: var(--warn); }
-.net-status.bad { color: var(--bad); }
-
-.slots {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 2vh;
-  min-height: 0;
-}
-
-.slot {
-  background: var(--card);
-  border-radius: 18px;
-  padding: 1.6vh 1.4vw;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8vh;
-  border-left: 10px solid var(--slot-color, #444);
-  min-height: 0;
-  overflow: hidden;
-  transition: transform 0.2s;
-}
-.slot.empty {
-  border-left-color: #333a66;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  font-size: clamp(16px, 2.4vh, 26px);
-  opacity: 0.6;
-}
-.slot.ready { box-shadow: 0 0 0 3px var(--good) inset; }
-.slot.disconnected { opacity: 0.55; }
-
-.slot-head { display: flex; align-items: baseline; gap: 0.6em; }
-.slot-num { color: var(--muted); font-weight: 700; font-size: clamp(14px, 2vh, 20px); }
-.slot-name { font-size: clamp(20px, 3.4vh, 38px); font-weight: 800; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slot-device { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 0.1em; }
-.slot-state { font-weight: 700; font-size: clamp(14px, 2.2vh, 22px); }
-.slot-state.ready { color: var(--good); }
-.slot-state.waiting { color: var(--warn); }
-.slot-state.gone { color: var(--bad); }
-
 .debug { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 body.no-debug .debug, body.no-debug .slot-actions { display: none; }
 
 .steer-bar {
   position: relative;
   height: 16px;
-  background: #151938;
+  background: #0f1116;
   border-radius: 8px;
   overflow: hidden;
 }
@@ -141,7 +52,7 @@ body.no-debug .debug, body.no-debug .slot-actions { display: none; }
 .pill {
   padding: 2px 8px;
   border-radius: 6px;
-  background: #151938;
+  background: #0f1116;
   color: #667;
   font-weight: 700;
   font-size: 12px;
@@ -151,29 +62,20 @@ body.no-debug .debug, body.no-debug .slot-actions { display: none; }
 
 .slot-actions { display: flex; gap: 6px; margin-top: auto; }
 .slot-actions button {
-  background: #151938;
+  background: #0f1116;
   color: var(--text);
-  border: 1px solid #3a4280;
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 4px 10px;
   cursor: pointer;
   font-size: 12px;
 }
-.slot-actions button:hover { background: #2b3370; }
+.slot-actions button:hover { background: var(--line); }
 
-.banner {
-  text-align: center;
-  font-size: clamp(20px, 3.5vh, 40px);
-  font-weight: 800;
-  padding: 1vh;
-  border-radius: 12px;
-  background: var(--good);
-  color: #062;
-}
 .hidden { display: none !important; }
 
 kbd {
-  background: #2b3370;
+  background: var(--line);
   border-radius: 4px;
   padding: 1px 6px;
   font-family: inherit;
@@ -198,7 +100,6 @@ body.no-debug .fps { display: none; }
 .minimap { position: absolute; display: none; }
 .hud-help { position: absolute; right: 1vw; bottom: 0.6vh; font-size: 12px; color: #fff; opacity: 0.55; pointer-events: none; }
 
-.lobby-hint { text-align: center; color: var(--muted); font-size: clamp(14px, 2.2vh, 22px); }
 
 /* Ink splat shown over a viewport while steering is flipped (Jumble). Insert it into the HUD BEFORE the text
    elements so it sits under them and above the 3D view. */
@@ -210,11 +111,11 @@ body.no-debug .fps { display: none; }
 
 
 /* Pause screen (Esc / Space) over the frozen race. */
-.pause { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; background: rgba(8, 8, 28, 0.72); }
+.pause { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6vh; background: rgba(10, 11, 15, 0.78); }
 .pause.hidden { display: none; }
-.pause h1 { margin: 0 0 2vh; font-size: 11vh; font-style: italic; letter-spacing: 0.04em; color: #fff; }
-.pause button { min-width: 34vh; padding: 1.6vh 4vh; border: 0; border-radius: 99px; font: inherit; font-size: 3.4vh; font-weight: 800; color: #1a1330; background: #ffd23f; cursor: pointer; }
-.pause button.quiet { color: #fff; background: rgba(255, 255, 255, 0.16); }
+.pause h1 { margin: 0 0 3vh; font-size: 9vh; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.pause button { width: 36vh; padding: 1.8vh 0; border: 0; border-radius: 12px; font: 800 3vh var(--font); color: var(--on-accent); background: var(--accent); cursor: pointer; }
+.pause button.quiet { color: var(--text); background: var(--line); }
 /* "Hold your phone level" on the TV, while somebody still has to tap OK. */
-.level-prompt { position: absolute; left: 50%; bottom: 9%; z-index: 15; transform: translateX(-50%); max-width: 90%; padding: 1.4vh 3.4vh; border-radius: 99px; font-size: 3.2vh; font-weight: 800; text-align: center; color: #1a1330; background: #ffd23f; }
+.level-prompt { position: absolute; left: 50%; top: 5%; z-index: 15; transform: translateX(-50%); max-width: 90%; padding: 1.4vh 3.4vh; border-radius: 12px; font-size: 3vh; font-weight: 700; text-align: center; color: var(--on-accent); background: var(--accent); }
 .level-prompt.hidden { display: none; }

@@ -278,7 +278,7 @@ export class SelectView {
     // (locked in) and `ready` says who has pressed READY for the next race (a green READY! banner) and who has not (amber NOT READY).
     if (s.ready !== v.ready) {
       el.dataset.ready = v.ready ? '1' : '0';
-      q.bannerEl.textContent = v.ready ? 'READY!' : 'NOT READY';
+      q.bannerEl.textContent = v.ready ? 'Ready' : 'Not ready';
       s.ready = v.ready;
     }
     // Crown with the race-win count (empty until the first win).

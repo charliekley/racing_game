@@ -79,13 +79,13 @@ class SharedAssets {
   readonly platform: THREE.BufferGeometry;
   readonly ring = new THREE.TorusGeometry(1.5, 0.028, 8, 72).rotateX(Math.PI / 2);
   readonly blob = new THREE.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2);
-  readonly platformMat = new THREE.MeshStandardMaterial({ color: '#252b66', roughness: 0.45, metalness: 0.35 });
-  readonly tickMat = new THREE.MeshStandardMaterial({ color: '#6d78d8', roughness: 0.5, metalness: 0.2 });
+  readonly platformMat = new THREE.MeshStandardMaterial({ color: '#1b1e26', roughness: 0.45, metalness: 0.35 });
+  readonly tickMat = new THREE.MeshStandardMaterial({ color: '#4a5060', roughness: 0.5, metalness: 0.2 });
   readonly ticks: THREE.BufferGeometry;
   readonly sprite = radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
   readonly shadowTex = radialTexture('rgba(0,0,0,0.55)', 'rgba(0,0,0,0)');
   /** The flat dark material of the 'name' silhouette. */
-  readonly silhouetteMat = new THREE.MeshBasicMaterial({ color: '#171c46' });
+  readonly silhouetteMat = new THREE.MeshBasicMaterial({ color: '#0d0f14' });
 
   constructor() {
     this.platform = new THREE.CylinderGeometry(1.62, 1.7, 0.1, 56).translate(0, -0.05, 0);
@@ -247,8 +247,8 @@ class Stage {
     const prev = this.view;
     this.view = { ...next };
     const pal = paletteFor(next.character);
-    this.accent.set(next.stage === 'name' ? '#7f8cff' : pal.accent);
-    this.ringMat.color.set(next.stage === 'name' ? '#4a55c4' : pal.accent);
+    this.accent.set(next.stage === 'name' ? '#9aa0ae' : pal.accent);
+    this.ringMat.color.set(next.stage === 'name' ? '#4a5060' : pal.accent);
 
     const silhouette = next.stage === 'name';
     const want = this.wantedKey(next, silhouette);

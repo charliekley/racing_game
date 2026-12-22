@@ -292,7 +292,7 @@ function updatePostMode() {
   const mode = postMode();
   const s = series;
   const title =
-    mode === 'lobby' ? 'READY' : mode === 'choose' ? (ready ? 'READY' : 'READY?') : s?.stage === 'over' ? 'PODIUM' : s?.mode === 'single' ? 'RESULTS' : s?.raceTotal && s.racesDone >= s.raceTotal ? 'FINAL' : 'NEXT RACE';
+    mode === 'lobby' ? 'Ready' : mode === 'choose' ? (ready ? 'Ready' : 'Ready?') : s?.stage === 'over' ? 'Podium' : s?.mode === 'single' ? 'Results' : s?.raceTotal && s.racesDone >= s.raceTotal ? 'FINAL' : 'Next race';
   flow.setPost(mode, title);
   flow.setStandings(mode === 'wait' && s ? standingChips(s) : null);
 }
@@ -343,7 +343,7 @@ function updateReadyButton() {
   const hidden = postMode() !== 'choose';
   btn.classList.toggle('hidden', hidden);
   btn.classList.toggle('is-ready', ready);
-  btn.textContent = ready ? 'READY ✓' : 'READY';
+  btn.textContent = ready ? 'Ready ✓' : 'Ready';
   if (!hidden) updatePostMode(); // (the big word follows the ready flag)
 }
 
@@ -422,10 +422,10 @@ function updateSeriesUi() {
     } else {
       text.textContent = [race, standing].filter(Boolean).join(' · ');
     }
-    if (isOwner) addBtn('MENU', () => link?.sendEvent({ t: 'series', act: 'menu' }));
-    if (canStop) addBtn('STOP', () => link?.sendEvent({ t: 'series', act: 'stop' }));
+    if (isOwner) addBtn('Menu', () => link?.sendEvent({ t: 'series', act: 'menu' }));
+    if (canStop) addBtn('Stop', () => link?.sendEvent({ t: 'series', act: 'stop' }));
   } else if (s.stage === 'over') {
-    text.textContent = myRank ? `FINAL ${standing}` : 'FINAL';
+    text.textContent = myRank ? `Final ${standing}` : 'Final';
   } else {
     text.textContent = '';
   }
@@ -624,7 +624,7 @@ function handleHostMessage(msg: HostToController) {
       break;
     case 'status':
       $('position').textContent = msg.position ? ordinal(msg.position) : '–';
-      $('lap').textContent = msg.lap ? `LAP ${msg.lap}/${msg.totalLaps}` : 'LAP –';
+      $('lap').textContent = msg.lap ? `Lap ${msg.lap}/${msg.totalLaps}` : '';
       itemView.set(msg.item);
       document.querySelector('.btn.item')!.classList.toggle('has-item', msg.item.kind !== 'none');
       // A tiny down-arrow reminds that swiping down on ITEM fires a Ricochet backward.

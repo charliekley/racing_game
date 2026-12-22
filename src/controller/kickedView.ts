@@ -1,6 +1,6 @@
 /**
  * The "Removed from the game" screen: shown when the host pressed the X on this player's quadrant (`kicked` message).
- * A full-screen overlay with one button. The phone stays disconnected until JOIN AGAIN is tapped, so a removed
+ * A full-screen overlay with one button. The phone stays disconnected until Join again is tapped, so a removed
  * player can never slip back into the game through the automatic reconnect loop.
  */
 export class KickedView {
@@ -11,7 +11,7 @@ export class KickedView {
     root.className = 'overlay kicked hidden';
     root.innerHTML = `
       <div class="kicked-title">Removed from the game</div>
-      <button type="button" class="big-btn kicked-btn">JOIN AGAIN</button>`;
+      <button type="button" class="big-btn kicked-btn">Join again</button>`;
     root.querySelector('.kicked-btn')!.addEventListener('click', () => {
       this.hide();
       onJoinAgain();

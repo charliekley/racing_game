@@ -8,15 +8,10 @@
   <body class="no-debug">
     <div id="app">
       <header class="title">
-        <h1 class="logo" aria-label="Tilt Kart">
-          <span class="logo-word"><i>T</i><i>I</i><i>L</i><i>T</i></span>
-          <span class="logo-word"><i>K</i><i>A</i><i>R</i><i>T</i></span>
-        </h1>
-        <div class="checker"></div>
-        <p class="subtitle">Grab your phone, scan the code, steer like a wheel</p>
+        <h1 class="logo"><span>Tilt</span> Kart</h1>
         <!-- Opens the settings panel (src/host/settingsPanel.ts); the text is a read-only summary of the current settings. -->
         <button type="button" id="settings-open" class="settings-open" aria-label="Settings">
-          <span class="gear">&#9881;</span><span id="settings-summary" class="summary"></span>
+          <span id="settings-summary" class="summary"></span><b>Settings</b>
         </button>
       </header>
 
@@ -25,7 +20,7 @@
           <div class="qr-frame">
             <canvas id="qr" width="280" height="280" aria-label="QR code to join"></canvas>
           </div>
-          <div class="room-label">ROOM CODE</div>
+          <div class="room-label">Scan, or enter</div>
           <div id="room-code" class="room-code">····</div>
           <a id="join-url" class="join-url" target="_blank" rel="noopener"></a>
           <div id="net-status" class="net-status">Connecting to signaling server…</div>
@@ -34,20 +29,20 @@
         <div class="right-col">
           <div class="top-row">
           <section class="mode-panel" aria-label="Race mode">
-            <div class="mode-label">MODE</div>
+            <div class="mode-label">Mode</div>
             <div id="mode-pills" class="mode-pills"></div>
             <div id="mode-note" class="mode-note"></div>
           </section>
           <section class="track-panel" aria-label="Track">
-            <button id="track-prev" class="arrow" tabindex="-1" title="Previous track">&#9664;</button>
+            <button id="track-prev" class="arrow" tabindex="-1" title="Previous track">&#8249;</button>
             <canvas id="track-map" width="220" height="130"></canvas>
             <img id="track-shot" alt="" hidden />
             <div class="track-info">
-              <div id="track-label" class="track-label">TRACK</div>
+              <div id="track-label" class="track-label">Track</div>
               <div id="track-name" class="track-name"></div>
               <div id="track-meta" class="track-meta"></div>
             </div>
-            <button id="track-next" class="arrow" tabindex="-1" title="Next track">&#9654;</button>
+            <button id="track-next" class="arrow" tabindex="-1" title="Next track">&#8250;</button>
           </section>
           </div>
           <!-- Selection screen: one quadrant per player (name -> character -> kart -> ready), drawn by src/host/selectView.ts -->
@@ -64,7 +59,7 @@
     <!-- 3D view (shown while driving) -->
     <div id="game" class="game hidden"></div>
     <div id="pause" class="pause hidden">
-      <h1>PAUSED</h1>
+      <h1>Paused</h1>
       <button id="pause-resume" type="button">Resume</button>
       <button id="pause-lobby" type="button" class="quiet">Back to lobby</button>
     </div>
