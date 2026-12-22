@@ -15,7 +15,7 @@ import { PeerHostTransport } from '../shared/net/peerTransport';
 import { RoomTakenError } from '../shared/net/transport';
 import type { ItemDisplay } from '../shared/protocol';
 import { generateRoomCode, normalizeRoomCode } from '../shared/roomCode';
-import { controllerUrl } from './controllerUrl';
+import { controllerUrl, screenUrl } from './controllerUrl';
 import { Game } from './game';
 import { ITEM_IDS, type ItemId } from '../sim/items/types';
 import { DEFAULT_DIFFICULTY, DIFFICULTIES, nextDifficulty, sanitizeDifficulty, type Difficulty } from '../sim/bots';
@@ -118,6 +118,22 @@ async function showRoom(code: string) {
     console.info('Other LAN addresses (use ?lan=IP on this page if the QR one is wrong):', __DEV_LAN_HOSTS__);
   }
 }
+
+// The link for a friend far away (their own view of the race, see src/screen/). They still join with their phone as usual.
+$('screen-link').addEventListener('click', async () => {
+  const button = $('screen-link');
+  const code = $('room-code').textContent ?? '';
+  if (!/^[A-Z0-9]+$/.test(code)) return; // the room is not open yet
+  const label = 'Copy link for a friend far away';
+  const url = screenUrl(code);
+  try {
+    await navigator.clipboard.writeText(url);
+    button.textContent = 'Link copied';
+  } catch {
+    button.textContent = url; // the browser refused the clipboard: show it, to be copied by hand
+  }
+  setTimeout(() => (button.textContent = label), 6000);
+});
 
 // --- Lobby view + debug actions -------------------------------------------
 const lobbyView = new LobbyView($('slots'), players, {
