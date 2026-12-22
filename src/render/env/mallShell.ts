@@ -40,6 +40,8 @@ export interface Shell {
   walls: WallPoint[][];
   /** The gates: where a road passes through a wall (centre on the wall, the lintel's height, facing inward, width). */
   gates: { x: number; z: number; y: number; rotY: number; w: number }[];
+  /** The lit shopfronts of the walls (24 x 9 m per repeat), shared with the atrium tower. */
+  shopfront: THREE.MeshStandardMaterial;
 }
 
 interface ShellOptions {
@@ -54,10 +56,13 @@ export function buildShell(o: ShellOptions): Shell {
   const { track, group, plan } = o;
   const roofY = plan.roofY;
   const poly = track.def.scenery.mall!.building;
-  const shell: Shell = { walls: [], gates: [] };
+  const facade = facadeTexture();
+  // Partly self-lit: the shops glow from inside, also on the walls that the sun does not reach.
+  const shopfront = new THREE.MeshStandardMaterial({ map: facade, emissive: '#ffffff', emissiveMap: facade, emissiveIntensity: 0.3, roughness: 0.5, side: THREE.DoubleSide });
+  const shell: Shell = { walls: [], gates: [], shopfront };
   const wallMats = {
     base: new THREE.MeshStandardMaterial({ color: '#d4c4ae', roughness: 0.7, side: THREE.DoubleSide }),
-    shop: new THREE.MeshStandardMaterial({ map: facadeTexture(), roughness: 0.55, side: THREE.DoubleSide }),
+    shop: shopfront,
     glass: new THREE.MeshBasicMaterial({ map: clerestoryTexture(), side: THREE.DoubleSide }),
   };
   const bands: Record<'base' | 'shop' | 'glass', THREE.BufferGeometry[]> = { base: [], shop: [], glass: [] };
