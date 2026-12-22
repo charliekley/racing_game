@@ -13,7 +13,6 @@ import * as THREE from 'three';
 import { CHARACTERS, paletteFor } from '../../shared/characters';
 import { buildKartModel, type KartModel } from '../kartModel';
 import { DriverRig, IDLE_INPUT, type DriverInput } from './driverRig';
-import { applyPickPose } from './driverPose';
 import { PartBuilder, withDetail } from './geo';
 import { STYLE_BUILDERS, buildSteeringWheelGeometry } from './bodies';
 import { SampleGrid, mutualOverlap, sampleTriangles, transformSamples, type SampleSet } from './clearance';
@@ -63,7 +62,7 @@ const RIG_POSES: { name: string; input: Partial<DriverInput>; frames?: number }[
 interface BodyObstacles {
   /** Everything (the head must clear all of it). */
   all: SampleGrid;
-  /** Everything except the hull and the seat (the torso may sit in those). */
+  /** Everything except the hull, the seat and the bath foam (the torso may sit in those). */
   noHullSeat: SampleGrid;
   /** Everything except the hull and the steering column (the arms hold the wheel). */
   noHullColumn: SampleGrid;
@@ -102,7 +101,7 @@ function obstaclesFor(style: number): BodyObstacles {
     for (const [tag, list] of byTag) if (!skip.includes(tag)) list.forEach((s) => g.add(s));
     return g;
   };
-  o = { all: grid([]), noHullSeat: grid(['hull', 'seat']), noHullColumn: grid(['hull', 'column']) };
+  o = { all: grid([]), noHullSeat: grid(['hull', 'seat', 'foam', 'axle']), noHullColumn: grid(['hull', 'column', 'foam', 'axle']) };
   obstacleCache.set(style, o);
   return o;
 }
@@ -207,9 +206,8 @@ export function checkCombo(style: number, character: number, opts: ClearanceOpti
     for (const lookOffset of [0, 0.8, -0.8]) {
       for (let t = 0.05; t < PICK_DURATION; t += lookOffset === 0 ? 0.1 : 0.2) {
         const pose = pickPose(species, t);
-        inp.celebrate = pose.armsUp > 0.5;
         for (let f = 0; f < 25; f++) d.rig.update(1 / 30, inp);
-        applyPickPose(d.model, pose, 0, 0, lookOffset);
+        d.rig.applyPick(pose, 0, 0, lookOffset);
         const out: Hit[] = [];
         measure(d, ob, `pick ${species} t=${t.toFixed(2)} look=${lookOffset}`, out, pose.lift > 0.05);
         keep(out);

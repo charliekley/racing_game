@@ -34,6 +34,7 @@ describe('pick animations', () => {
       for (const k of Object.keys(NEUTRAL_PICK) as (keyof PickPose)[]) {
         const v = p[k];
         expect(Number.isFinite(v)).toBe(true);
+        if (k === 'armDrop' || k === 'armFront') continue; // only shape RAISED arms: no effect while armsUp is 0
         // Angles may sit on a whole turn (2 pi): that looks like zero.
         const off = ANGLES.includes(k) ? wrapped(v) : Math.abs(v);
         expect(off, `${sp} ${k} at ${t}`).toBeLessThan(0.08);
@@ -47,7 +48,7 @@ describe('pick animations', () => {
       const p = pickPose(sp, t);
       moved = Math.max(moved, p.lift, Math.abs(p.squash) * 3, wrapped(p.yaw), wrapped(p.headYaw), wrapped(p.pitch), Math.abs(p.torsoPitch), Math.abs(p.torsoRoll), Math.abs(p.headPitch), p.armsUp, p.blink);
       expect(p.lift).toBeGreaterThanOrEqual(0);
-      expect(p.lift).toBeLessThan(0.8);
+      expect(p.lift).toBeLessThan(1.05); // (the selection camera follows the driver up)
       expect(Math.abs(p.squash)).toBeLessThan(0.4);
       expect(p.armsUp).toBeGreaterThanOrEqual(0);
       expect(p.armsUp).toBeLessThanOrEqual(1);

@@ -26,7 +26,10 @@ export interface StyleLayout {
   exhausts: { pos: V3; tilt: number }[];
   /** Driver hip point (seat surface) in body space. */
   hip: V3;
-  /** Steering wheel centre and tilt (radians, rotation about X). */
+  /**
+   * Steering wheel centre and tilt (radians, rotation about X). Close enough for the shortest arms (Pip) to hold it at full
+   * lock, and just above the biggest feet (Bruno), so a driver can hop out of the seat without kicking it: see motion.test.ts.
+   */
   wheel: { pos: V3; tilt: number };
   /** Height (body space) of the underside of anything above the driver, e.g. a roll cage roof. Hops stop below it. */
   ceiling?: number;
@@ -56,6 +59,14 @@ function addColumn(b: PartBuilder, wheelPos: V3, tilt: number, len: number): voi
   b.part(lathe([[0, 0], [0.05, 0], [0.05, 0.06], [0.035, 0.09], [0, 0.09]], 14), { p: [e[0], e[1] - 0.005, e[2]], r: [Math.PI / 2 - tilt + Math.PI / 2, 0, 0] }, PAL.dark, SURF.plastic);
 }
 
+/**
+ * A seat back made of two side wings with a gap between them, for tails and Juno's backpack (they used to stick right through a
+ * solid seat back). `y`, `z`: centre; `h`: height; `tilt`: leaning back (rad).
+ */
+function addSeatBack(b: PartBuilder, y: number, z: number, h: number, tilt: number): void {
+  b.partPair(roundBox(0.085, h, 0.12, 0.04), { p: [0.215, y, z], r: [-tilt, 0, 0] }, PAL.seat, SURF.fur);
+}
+
 /** A flared pipe tip (exhaust bell) at `p` pointing along `dir`. */
 function addBell(b: PartBuilder, p: V3, dir: V3, r: number, color = PAL.chrome): void {
   const d = new THREE.Vector3(...dir).normalize();
@@ -77,6 +88,11 @@ function addLamp(b: PartBuilder, p: V3, dir: V3, r: number, color: string): void
   b.part(lathe([[0, -0.01], [r * 0.95, -0.005], [r * 0.9, 0.02], [r * 0.6, 0.045], [0, 0.055]], 16), { p, r: [e.x, e.y, e.z] }, color, SURF.glow);
 }
 
+/** Free space (m) between a tyre and its mudguard. */
+const MUDGUARD_GAP = 0.09;
+/** Per body style: how far the bodywork above the wheels may come down before it touches a tyre (see bodyMotion.ts). */
+export const GUARD_GAP: readonly number[] = [0.12, MUDGUARD_GAP - 0.03, MUDGUARD_GAP - 0.03, 0.12]; // (- 0.03: the guards' stays dip a little lower)
+
 /**
  * A mudguard: a flat ribbon arching over a wheel (centre x, wheel centre y/z, radius R),
  * with a stay down to the body at `attach` so it does not float.
@@ -84,7 +100,7 @@ function addLamp(b: PartBuilder, p: V3, dir: V3, r: number, color: string): void
 function addMudguard(b: PartBuilder, bucket: 'paint' | 'accent', x: number, wy: number, wz: number, R: number, halfWidth: number, attach: V3, arcDeg = 78): void {
   const pts: V3[] = [];
   const n = 7;
-  const rr = R + 0.05;
+  const rr = R + MUDGUARD_GAP + 0.024; // (+ the guard's own thickness)
   for (let i = 0; i < n; i++) {
     const a = ((i / (n - 1)) * 2 - 1) * (arcDeg * Math.PI) / 180;
     pts.push([0, wy + rr * Math.cos(a), wz + rr * Math.sin(a)]);
@@ -100,7 +116,7 @@ function addMudguard(b: PartBuilder, bucket: 'paint' | 'accent', x: number, wy: 
 /** A thick rod along X (axle). */
 function addAxle(b: PartBuilder, y: number, z: number, half: number, r: number): void {
   const was = b.tag;
-  b.tag = 'hull'; // low and tucked under the seat: the driver's hips may overlap it (clearance test)
+  b.tag = 'axle'; // tucked away under the seat and inside the wheel hubs: ignored by the clipping test
   b.pipe('detail', [[-half, y, z], [half, y, z]], r, PAL.steel, SURF.metal);
   b.tag = was;
 }
@@ -114,7 +130,7 @@ const buildSprinter: StyleBuilder = (b) => {
   // Floor tray.
   b.part(loft([S(0.04, 0.02, 0.02, -0.97, 0.22), S(0.3, 0.045, 0.04, -0.85, 0.22, 4), S(0.46, 0.045, 0.045, -0.4, 0.22, 4), S(0.42, 0.045, 0.045, 0.7, 0.22, 4), S(0.2, 0.04, 0.04, 1.02, 0.23, 3), S(0.04, 0.02, 0.02, 1.08, 0.23)]), {}, PAL.dark, SURF.plastic);
   // Side pods (player paint).
-  const pod = loft([S(0.02, 0.02, 0.02, -0.4, 0.33), S(0.1, 0.1, 0.09, -0.3, 0.33), S(0.15, 0.14, 0.1, 0.0, 0.34, 2.8), S(0.14, 0.12, 0.09, 0.3, 0.33, 2.8), S(0.03, 0.04, 0.04, 0.58, 0.31)]);
+  const pod = loft([S(0.02, 0.02, 0.02, -0.4, 0.33), S(0.1, 0.1, 0.09, -0.3, 0.33), S(0.15, 0.14, 0.1, 0.0, 0.34, 2.8), S(0.12, 0.11, 0.09, 0.24, 0.33, 2.8), S(0.02, 0.03, 0.03, 0.44, 0.31)]); // (ends before the steered front wheel)
   b.paintPair(pod, { p: [0.47, 0, 0] });
   // Nose cone.
   b.paint(loft([S(0.02, 0.02, 0.02, 0.2, 0.3), S(0.33, 0.14, 0.09, 0.34, 0.3, 2.8), S(0.3, 0.12, 0.08, 0.72, 0.3, 2.8), S(0.2, 0.09, 0.07, 1.0, 0.27, 2.6), S(0.09, 0.05, 0.05, 1.15, 0.26), S(0.01, 0.01, 0.01, 1.22, 0.26)]), {});
@@ -131,9 +147,9 @@ const buildSprinter: StyleBuilder = (b) => {
   b.tag = 'hull';
   b.paint(sphere(16, 10), { p: [0, 0.4, 0.48], s: [0.2, 0.1, 0.22] });
   b.tag = 'seat';
-  // Bucket seat: base pad, tilted back, side bolsters and a head cushion.
+  // Bucket seat: base pad, split back and side bolsters.
   b.part(roundBox(0.46, 0.09, 0.5, 0.04), { p: [0, 0.31, -0.33] }, PAL.seat, SURF.fur);
-  b.part(roundBox(0.46, 0.42, 0.12, 0.05), { p: [0, 0.53, -0.57], r: [-0.22, 0, 0] }, PAL.seat, SURF.fur);
+  addSeatBack(b, 0.5, -0.565, 0.36, 0.22);
   b.partPair(sphere(10, 8), { p: [0.24, 0.46, -0.5], s: [0.07, 0.18, 0.1] }, PAL.seat, SURF.fur);
   b.tag = 'frame';
   // Engine on the right, with cylinder head, air filter and twin exhausts.
@@ -155,8 +171,8 @@ const buildSprinter: StyleBuilder = (b) => {
   // Axles, brake hardware.
   addAxle(b, 0.27, 0.68, 0.63, 0.03);
   addAxle(b, 0.31, -0.68, 0.64, 0.04);
-  const wheel: StyleLayout['wheel'] = { pos: [0, 0.76, 0.3], tilt: 0.75 };
-  addColumn(b, wheel.pos, wheel.tilt, 0.32);
+  const wheel: StyleLayout['wheel'] = { pos: [0, 0.73, 0.2], tilt: 0.51 };
+  addColumn(b, wheel.pos, wheel.tilt, 0.38);
   return {
     front: { radius: 0.27, width: 0.22, rim: PAL.chrome, kind: 'sport', x: 0.72, z: 0.68 },
     rear: { radius: 0.31, width: 0.32, rim: PAL.chrome, kind: 'sport', x: 0.76, z: -0.68 },
@@ -224,15 +240,15 @@ const buildMudlark: StyleBuilder = (b, high) => {
   }
   // Seat.
   b.tag = 'seat';
-  b.part(roundBox(0.46, 0.09, 0.46, 0.04), { p: [0, 0.68, -0.28] }, PAL.seat, SURF.fur);
-  b.part(roundBox(0.46, 0.4, 0.12, 0.05), { p: [0, 0.87, -0.52], r: [-0.2, 0, 0] }, PAL.seat, SURF.fur);
+  b.part(roundBox(0.46, 0.09, 0.46, 0.04), { p: [0, 0.77, -0.28] }, PAL.seat, SURF.fur);
+  addSeatBack(b, 0.95, -0.535, 0.3, 0.2);
   b.tag = 'frame';
   // Headlights in the hood and tail lights.
   addLamp(b, [0.28, 0.66, 1.03], [0.1, 0.1, 1], 0.07, PAL.lampWhite);
   addLamp(b, [-0.28, 0.66, 1.03], [-0.1, 0.1, 1], 0.07, PAL.lampWhite);
   b.partPair(roundBox(0.1, 0.07, 0.03, 0.014), { p: [0.2, 0.66, -0.92], r: [0, 0.2, 0] }, PAL.lampRed, SURF.glow);
-  const wheel: StyleLayout['wheel'] = { pos: [0, 1.06, 0.41], tilt: 0.8 };
-  addColumn(b, wheel.pos, wheel.tilt, 0.34);
+  const wheel: StyleLayout['wheel'] = { pos: [0, 1.13, 0.3], tilt: 0.74 };
+  addColumn(b, wheel.pos, wheel.tilt, 0.47);
   return {
     front: { radius: 0.36, width: 0.3, rim: PAL.mustard, kind: 'knob', x: 0.8, z: 0.72 },
     rear: { radius: 0.4, width: 0.38, rim: PAL.mustard, kind: 'knob', x: 0.82, z: -0.7 },
@@ -240,11 +256,11 @@ const buildMudlark: StyleBuilder = (b, high) => {
       { pos: [0.41, 1.14, -0.95], tilt: 1.15 },
       { pos: [-0.41, 1.14, -0.95], tilt: 1.15 },
     ],
-    hip: [0, 0.72, -0.28],
+    hip: [0, 0.81, -0.28],
     wheel,
-    // Open top (no roof): no ceiling for hops. The side bars are low, so the driver leans and twists almost as in an open kart.
+    // Open top (no roof): no ceiling for hops.
     leanScale: 0.85,
-    twistScale: 0.8,
+    twistScale: 0.3, // tails swing in the gap of the seat back
   };
 };
 
@@ -268,7 +284,7 @@ const buildComet: StyleBuilder = (b) => {
   b.part(sphere(10, 8), { p: [0.1, 0.66, 0.31], s: [0.04, 0.02, 0.06], r: [0.3, 0.3, 0] }, '#ffffff', SURF.glow);
   // Seat back inside the cockpit.
   b.tag = 'seat';
-  b.part(roundBox(0.4, 0.4, 0.1, 0.045), { p: [0, 0.56, -0.5], r: [-0.4, 0, 0] }, PAL.seat, SURF.fur);
+  addSeatBack(b, 0.67, -0.57, 0.28, 0.35);
   // Tail fin (paint) with a cap (accent): part of the fuselage.
   b.tag = 'hull';
   b.paint(loft([S(0.01, 0.01, 0.01, -0.78, 0.58), S(0.03, 0.05, 0.08, -0.88, 0.6), S(0.032, 0.12, 0.2, -0.97, 0.65), S(0.03, 0.13, 0.3, -1.04, 0.7), S(0.01, 0.02, 0.1, -1.1, 0.64)], 14), {});
@@ -291,14 +307,16 @@ const buildComet: StyleBuilder = (b) => {
   b.tag = 'frame';
   addAxle(b, 0.24, 0.75, 0.6, 0.025);
   addAxle(b, 0.27, -0.68, 0.62, 0.03);
-  const wheel: StyleLayout['wheel'] = { pos: [0, 0.86, 0.37], tilt: 0.9 };
-  addColumn(b, wheel.pos, wheel.tilt, 0.25);
+  const wheel: StyleLayout['wheel'] = { pos: [0, 0.9, 0.26], tilt: 0.73 };
+  addColumn(b, wheel.pos, wheel.tilt, 0.355);
   return {
     front: { radius: 0.24, width: 0.2, rim: PAL.chrome, kind: 'sport', x: 0.7, z: 0.75, spokes: 6 },
     rear: { radius: 0.27, width: 0.26, rim: PAL.chrome, kind: 'sport', x: 0.72, z: -0.68, spokes: 6 },
     exhausts: [{ pos: [0, 0.38, -1.3], tilt: 0 }],
-    hip: [0, 0.5, -0.3],
+    hip: [0, 0.54, -0.3],
     wheel,
+    leanScale: 0.75, // a narrow cockpit
+    twistScale: 0.3,
   };
 };
 
@@ -351,7 +369,7 @@ const buildSplash: StyleBuilder = (b) => {
     [0.14, 0.97, -0.86, 0.09], [-0.12, 1.0, -0.84, 0.1], [0.3, 1.0, -0.78, 0.07], [0.0, 0.88, 0.1, 0.06],
     [0.36, 0.88, 0.0, 0.06], [-0.34, 0.88, 0.04, 0.07], [0.22, 1.02, -0.52, 0.06], [-0.28, 1.0, -0.74, 0.06],
   ];
-  b.tag = 'hull'; // foam inside the tub: the driver may sink into it
+  b.tag = 'foam'; // soft: the driver may sink into it
   for (const [x, y, z, r] of bubbles) b.part(sphere(14, 10), { p: [x, y, z], s: r }, '#eaf6ff', SURF.gloss);
   b.tag = 'frame';
   // Tail pipes curling up out of the back.
@@ -366,8 +384,8 @@ const buildSplash: StyleBuilder = (b) => {
   b.part(sphere(14, 10), { p: [-0.38, 1.03, 0.5], s: [0.07, 0.06, 0.09] }, '#ffd23a', SURF.gloss);
   b.part(sphere(12, 8), { p: [-0.38, 1.12, 0.55], s: 0.05 }, '#ffd23a', SURF.gloss);
   b.part(sphere(10, 6), { p: [-0.38, 1.11, 0.6], s: [0.035, 0.015, 0.03] }, '#ff8a2a', SURF.gloss);
-  const wheel: StyleLayout['wheel'] = { pos: [0, 1.14, 0.44], tilt: 0.8 };
-  addColumn(b, wheel.pos, wheel.tilt, 0.3);
+  const wheel: StyleLayout['wheel'] = { pos: [0, 1.15, 0.32], tilt: 0.6 };
+  addColumn(b, wheel.pos, wheel.tilt, 0.4);
   return {
     front: { radius: 0.3, width: 0.17, rim: PAL.chrome, kind: 'retro', cap: PAL.red, x: 0.78, z: 0.66 },
     rear: { radius: 0.34, width: 0.22, rim: PAL.chrome, kind: 'retro', cap: PAL.red, x: 0.8, z: -0.66 },
@@ -377,6 +395,7 @@ const buildSplash: StyleBuilder = (b) => {
     ],
     hip: [0, 0.86, -0.3],
     wheel,
+    leanScale: 0.85, // between the bubbles
   };
 };
 

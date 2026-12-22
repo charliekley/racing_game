@@ -18,8 +18,9 @@ import { CarrierDrone, SparkEmitter, buildFlame } from './effects';
 import { CARRIER_HEIGHT } from '../sim/world';
 import type { ItemId } from '../sim/items/types';
 import { buildHeldItemMesh, buildNovaAura, buildRocketShell, buildStormCloud, type NovaAura, type RocketShell, type StormCloud } from './itemMeshes';
-import { DriverRig, type DriverInput } from './kart/driverRig';
+import { DriverRig, IDLE_INPUT, type DriverInput } from './kart/driverRig';
 import { DriverFace, type FaceConditions } from './kart/expression';
+import { MAX_LEAN, WHEEL_STEER, guardSpec, placeBody, type GuardSpec } from './kart/bodyMotion';
 
 
 /** Shortest-path angle interpolation (handles wrap-around at ±π). */
@@ -57,6 +58,8 @@ export class KartView {
     }),
   );
   readonly model: KartModel;
+  /** Where the bodywork would touch the tyres (see kart/bodyMotion.ts). */
+  private readonly guard: GuardSpec;
   private lean = 0;
   private pitch = 0;
   private roll = 0;
@@ -71,6 +74,8 @@ export class KartView {
    * `update` turns the result into morph-target weights on the head and a head turn for the rig.
    */
   readonly face = new DriverFace();
+  /** Items in tow last frame (see the throw gesture in `update`). */
+  private lastCarried = 0;
   /** Set true when the race is over for this kart: the driver cheers. */
   finished = false;
   // Suspension: a damped spring on the body's height, kicked by hops and landings.
@@ -82,10 +87,7 @@ export class KartView {
   private lastVy = 0;
   private wasGrounded = true;
   private wasHopping = false;
-  private trickT = -1;
-  private readonly riderInput: DriverInput = {
-    steer: 0, bodyRoll: 0, accel: 0, speed01: 0, drift: 0, boosting: false, airborne: false, trick: -1, spun: false, celebrate: false, look: 0, lookSide: 1,
-  };
+  private readonly riderInput: DriverInput = { ...IDLE_INPUT };
   private readonly faceConditions: FaceConditions = { gritted: false };
   private sparks: SparkEmitter;
   private flames: THREE.Group[] = [];
@@ -126,6 +128,7 @@ export class KartView {
   constructor(scene: THREE.Scene, colorHex: string, loadout?: Loadout) {
     const l = loadout ?? DEFAULT_LOADOUT;
     this.model = buildKartModel(colorHex, l.kart, l.character, undefined, loadout ? paletteFor(l.character) : undefined);
+    this.guard = guardSpec(this.model);
     this.model.root.rotation.order = 'YXZ'; // yaw first, then pitch/roll in the kart's own frame
     scene.add(this.model.root, this.contact);
     this.sparks = new SparkEmitter(scene);
@@ -230,9 +233,8 @@ export class KartView {
 
     // Lean outward in turns (roll around forward axis), proportional to lateral acceleration.
     const lateralAccel = p.yawRate * p.speed;
-    const targetLean = THREE.MathUtils.clamp(-lateralAccel * 0.006, -0.14, 0.14);
+    const targetLean = THREE.MathUtils.clamp(-lateralAccel * 0.006, -MAX_LEAN, MAX_LEAN);
     this.lean += (targetLean - this.lean) * (1 - Math.exp(-dt / 0.08));
-    m.body.rotation.z = this.lean;
 
     // Longitudinal acceleration (smoothed): the nose lifts when speeding up and dips when braking.
     if (dt > 0) {
@@ -240,7 +242,7 @@ export class KartView {
       this.accel += (THREE.MathUtils.clamp(a / 14, -1, 1) - this.accel) * (1 - Math.exp(-dt / 0.15));
     }
     this.lastSpeed = p.speed;
-    m.body.rotation.x = -0.035 * Math.min(1, Math.abs(p.speed) / KART.maxSpeed) - this.accel * 0.05;
+    const bodyPitch = -0.035 * Math.min(1, Math.abs(p.speed) / KART.maxSpeed) - this.accel * 0.05;
 
     // Suspension bob: a spring-damper on the body height. Landing compresses it, a hop kicks it up.
     if (cur.grounded && !this.wasGrounded) this.spring.velocity -= Math.min(6, Math.max(0, -this.lastVy)) * 0.7 + 0.8;
@@ -257,20 +259,15 @@ export class KartView {
     this.roughness += (rough - this.roughness) * (1 - Math.exp(-dt / 0.08));
     const chatter = this.roughness * (0.014 * Math.sin(2.7 * this.wheelSpin) + 0.008 * Math.sin(4.1 * this.wheelSpin));
     const bob = THREE.MathUtils.clamp(this.spring.height + chatter, -0.07, 0.08);
-    m.body.position.y = bob;
-    // Squash and stretch (volume-preserving): taller when the body is stretching up, wider when compressed.
-    const sq = bob * 1.1;
-    m.body.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
+    placeBody(m.body, this.guard, this.lean, bodyPitch, bob); // (keeps the mudguards off the tyres)
 
     // Wheels spin by their own radius and the front pair steers; they droop a little while airborne.
     this.wheelSpin += dt * p.speed;
     for (let i = 0; i < m.wheels.length; i++) m.wheels[i].rotation.x = this.wheelSpin / m.wheelRadii[i];
-    for (const pivot of m.frontPivots) pivot.rotation.y = -steer * 0.45;
+    for (const pivot of m.frontPivots) pivot.rotation.y = -steer * WHEEL_STEER;
 
     // Driver animation.
     const inp = this.riderInput;
-    if (cur.trickDone && !cur.grounded) this.trickT = this.trickT < 0 ? 0 : Math.min(1, this.trickT + dt / 0.7);
-    else this.trickT = -1;
     inp.steer = steer;
     inp.bodyRoll = this.lean;
     inp.accel = this.accel;
@@ -278,9 +275,10 @@ export class KartView {
     inp.drift = cur.driftDir;
     inp.boosting = cur.boostTime > 0 || cur.rocketTime > 0;
     inp.airborne = !cur.grounded;
-    inp.trick = this.trickT;
+    inp.trick = cur.trickDone && !cur.grounded ? 1 : -1; // (the rig times the flourish itself)
     inp.spun = cur.spinTime > 0;
     inp.celebrate = this.finished;
+    inp.sulk = this.finished && this.face.current === 'despair'; // finished near the back: no cheering
     // Face: expression weights go to the head's morph targets; the head turn goes to the rig.
     // Spinning out is an event the face hears about too, but the sim state is the reliable source.
     const face = this.face;
@@ -291,6 +289,10 @@ export class KartView {
     for (let i = 0; i < fi.length; i++) fi[i] = face.weights[i];
     inp.look = face.look.amount;
     inp.lookSide = face.look.side;
+    // An item that was dragged or orbiting is gone: it was thrown (losing it to a hit is not a throw, the rig ignores that).
+    const carried = this.trailingItem ? 1 : (this.pack?.count ?? 0);
+    if (carried < this.lastCarried && cur.spinTime <= 0 && cur.shrinkTime <= 0) this.rig.throwItem();
+    this.lastCarried = carried;
     this.rig.update(dt, inp);
 
     // Drift sparks from the rear wheels (dust while charging, then blue/orange).

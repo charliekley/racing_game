@@ -1,7 +1,6 @@
 /**
- * Puts a pick-animation pose (see pickAnim.ts) onto a kart's driver pieces. Shared by the selection stage
- * (which plays it every frame) and the clearance test (which plays it at many moments and checks that the
- * driver never pokes into the kart).
+ * Puts a pick-animation pose (see pickAnim.ts) onto a kart's driver pieces. Use it through `DriverRig.applyPick`, which
+ * also aims the arms again afterwards. Shared by the selection stage, the podium and the clipping test.
  */
 import * as THREE from 'three';
 import type { KartModel } from '../kartModel';
@@ -21,11 +20,11 @@ export function applyPickPose(m: KartModel, p: PickPose, breath: number, sway: n
   // A caged kart (roll cage roof) has no room for a somersault: stay upright instead.
   const pitch = m.liftLimit < Infinity ? 0 : p.pitch;
   d.rotation.x = pitch;
-  // Flip about the middle of the body, not the hips, so the head does not dive into the seat.
-  const cy = 0.55 * d.scale.y;
+  // Flip about the middle of the body (head included), not the hips, so the head does not dive into the seat.
+  const cy = 0.6 * d.scale.y;
   d.position.y += cy * (1 - Math.cos(pitch));
   d.position.z -= cy * Math.sin(pitch);
-  d.rotation.y = Math.abs(p.yaw) < 1.5 ? p.yaw * m.twistScale : p.yaw; // (a full spin is left alone)
+  d.rotation.y = p.yaw; // (moves only turn the whole driver once they are up out of the seat)
   d.rotation.z = p.roll;
   d.scale.set(d.scale.x * (1 - sq * 0.5), d.scale.y * (1 + sq), d.scale.z * (1 - sq * 0.5));
   m.torso.rotation.x += p.torsoPitch;
