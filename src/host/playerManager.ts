@@ -61,10 +61,12 @@ interface PhoneSession {
 export class PlayerManager {
   readonly slots = new PlayerSlots();
   /**
-   * Race wins (crowns) of this room. One tally per room: it lives as long as this page (a reload or a new
+   * Race wins (crowns) of this room. One tally per room: it lives as long as this page (main.ts brings it back after a reload; a new
    * room code starts everyone at zero), and it counts every race in every mode, fill-in bots included.
    */
   readonly wins = new WinTally();
+  /** Fires after every counted win (main.ts saves the tally then). */
+  readonly onWin = new Signal<void>();
   /** Fires whenever lobby-visible state changes (joins, leaves, ready, names...). */
   readonly onLobbyChange = new Signal<void>();
 
@@ -104,6 +106,7 @@ export class PlayerManager {
   /** `slot` won a race: one more crown. (Call before the results are built, so they show the new count.) */
   recordWin(slot: number): void {
     this.wins.record(winKey(slot, this.slots.slots[slot]?.owner));
+    this.onWin.emit();
     this.lobbyChanged(); // phones and the selection quadrants show the crown
   }
 

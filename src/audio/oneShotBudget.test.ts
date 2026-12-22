@@ -147,7 +147,8 @@ describe('one-shot budget in a 12-racer race', () => {
     expect(now.otherPlayed).toBeLessThan(old.otherPlayed / 3);
     // (The players' own sounds are most of what is left, and they all still play.)
     expect(now.meanNodes).toBeLessThan(old.meanNodes * 0.75);
-    expect(now.peakNodes).toBeLessThan(old.peakNodes * 0.6);
+    // A fixed limit: the old engine's peak swings a lot with which cues happen to land together.
+    expect(now.peakNodes).toBeLessThan(160);
     expect(now.peakShots).toBeLessThan(old.peakShots);
   });
 });

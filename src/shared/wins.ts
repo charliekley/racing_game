@@ -22,6 +22,19 @@ export class WinTally {
     return this.wins.get(key) ?? 0;
   }
 
+  /** Everything as plain data, to keep across a page reload. */
+  entries(): [string, number][] {
+    return [...this.wins];
+  }
+
+  /** Take over saved entries. Saved text can be damaged: anything odd is skipped. */
+  restore(saved: unknown): void {
+    if (!Array.isArray(saved)) return;
+    for (const e of saved) {
+      if (Array.isArray(e) && typeof e[0] === 'string' && sanitizeWins(e[1]) > 0) this.wins.set(e[0], sanitizeWins(e[1]));
+    }
+  }
+
   /** Forget everything (a new room). */
   clear(): void {
     this.wins.clear();

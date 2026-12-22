@@ -27,6 +27,7 @@ import { SelectView } from './selectView';
 import { RACER_COUNTS, nextRacers, sanitizeRacers, type RacerCount } from './raceSettings';
 import { SettingsPanel } from './settingsPanel';
 import { TrackPreview } from './trackPreview';
+import { RecordBook } from './records';
 import { PlayerManager } from './playerManager';
 import { SelectionHub } from './selectionHub';
 import { SeriesHost } from './seriesHost';
@@ -40,6 +41,8 @@ import { ScreenHost } from '../screen/broadcaster';
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const ROOM_STORAGE_KEY = 'tiltkart.hostRoom';
+/** The crowns of that room, so that reloading the page does not wipe them. (sessionStorage: lasts until the tab is closed.) */
+const WINS_STORAGE_KEY = 'tiltkart.hostWins';
 
 const transport = new PeerHostTransport();
 const keys = new KeyboardState();
@@ -80,13 +83,29 @@ transport.onStatus.add((s) => {
  * few seconds, so retry the same code a few times before picking a new one.
  */
 let roomCode: string | null = null;
+players.onWin.add(() => {
+  try {
+    sessionStorage.setItem(WINS_STORAGE_KEY, JSON.stringify({ room: roomCode, wins: players.wins.entries() }));
+  } catch {
+    /* storage blocked: the crowns last until the page is reloaded */
+  }
+});
 async function openRoom(): Promise<string> {
   let code = normalizeRoomCode(sessionStorage.getItem(ROOM_STORAGE_KEY)) ?? generateRoomCode();
   let sameCodeRetries = 3;
   for (;;) {
     try {
       await transport.start(code);
-      if (code !== roomCode) players.wins.clear(); // a different room: the crowns start from zero (a page reload does that too)
+      if (code !== roomCode) {
+        // A different room: the crowns start from zero, unless this page was reloaded and it is the room from before.
+        players.wins.clear();
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(WINS_STORAGE_KEY) ?? 'null') as { room?: unknown; wins?: unknown } | null;
+          if (saved?.room === code) players.wins.restore(saved.wins);
+        } catch {
+          /* damaged: start from zero */
+        }
+      }
       roomCode = code;
       sessionStorage.setItem(ROOM_STORAGE_KEY, code);
       return code;
@@ -305,8 +324,18 @@ function loadTrack(): TrackDef {
     return TRACKS[0]; // storage can be blocked (e.g. private mode)
   }
 }
+/** localStorage, or null where the browser blocks it (merely reading the property can throw). */
+function browserStorage(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
 let track = loadTrack();
 const trackPreview = new TrackPreview($<HTMLCanvasElement>('track-map'), $('track-name'), $('track-meta'), $<HTMLImageElement>('track-shot'));
+const records = new RecordBook(browserStorage());
+trackPreview.records = records;
 trackPreview.show(track);
 /** Make `def` the lobby's selected track (keyboard, TV buttons, or P1's phone all end up here). */
 function selectTrack(def: TrackDef) {
@@ -538,6 +567,7 @@ function startDriving() {
   if (URL_QUALITY) game.adaptive.enabled = false;
   game.audio = audio; // AUDIO
   game.tap = screens;
+  game.records = records;
   game.setTrack(seriesHost.currentTrack()); // the lobby's track, or the series' next one
   game.botDifficulty = botDifficulty;
   game.racers = racers; // RACERS: bots fill the grid up to this many karts
@@ -576,6 +606,14 @@ function setPaused(on: boolean) {
   screens.setPaused(on);
   pauseEl.classList.toggle('hidden', !on);
 }
+// The browser can take the graphics card away (driver restart, laptop waking up, too little memory). The picture then
+// freezes for good, so say so. The room code and the crowns survive the reload, and the phones reconnect by themselves.
+// (This event does not bubble up from the canvas, so listen in the capture phase: `true`.)
+// Only the race's own canvas counts: the podium's canvas (deeper inside) gives its context back on purpose.
+gameEl.addEventListener('webglcontextlost', (e) => {
+  if ((e.target as Element).parentElement === gameEl) $('crash').classList.remove('hidden');
+}, true);
+$('crash-reload').addEventListener('click', () => location.reload());
 $('pause-resume').addEventListener('click', () => setPaused(false));
 $('pause-lobby').addEventListener('click', () => backToLobby());
 

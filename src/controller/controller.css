@@ -490,3 +490,16 @@ body.playing.need-rotate .rotate { display: flex; }
 .sip-bar i { display: block; height: 100%; background: var(--on-accent); transform-origin: left; }
 .sip:not(.hidden) .sip-bar i { animation: sip-bar var(--sip, 5s) linear forwards; }
 @keyframes sip-bar { to { transform: scaleX(0); } }
+
+/* ---------- How to play (howTo.ts) ---------- */
+/* Below the forced mode menu (25) and the lost-connection cover, above the ready screen. */
+.overlay.how { z-index: 21; gap: 4cqh; background: var(--bg); }
+.how h2 { margin: 0; font-size: clamp(20px, 8cqh, 32px); letter-spacing: -0.02em; }
+.how-tips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4cqw; width: 100%; max-width: 860px; }
+.how-tip { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 3.5cqh 1.2cqw; border-radius: 14px; background: var(--panel); }
+.how-tip svg { height: clamp(44px, 19cqh, 84px); fill: none; stroke: var(--muted); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.how-tip svg .hot { stroke: var(--accent); }
+.how-tip svg .hot.fill { fill: var(--accent); }
+.how-tip b { font-size: clamp(15px, 5.5cqh, 21px); }
+.how-tip p { margin: 0; color: var(--muted); font-size: clamp(12px, 4cqh, 16px); line-height: 1.25; }
+.sf-how { border: 0; background: none; color: var(--muted); padding: 6px 12px; font-family: inherit; font-weight: 600; font-size: clamp(13px, 4.4cqh, 17px); text-decoration: underline; text-underline-offset: 0.25em; }

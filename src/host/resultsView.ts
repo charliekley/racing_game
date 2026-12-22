@@ -33,6 +33,9 @@ export interface ResultRow {
   /** True for the single fastest lap of the race. */
   fastest: boolean;
   finished: boolean;
+  /** New track record: best lap ever / best race ever on this track (see records.ts). */
+  lapRecord?: boolean;
+  raceRecord?: boolean;
   /** Race wins this session INCLUDING this race (crown count, see shared/wins.ts). */
   wins?: number;
 }
@@ -119,6 +122,8 @@ export function buildResults(
     const best = li.querySelector('.res-best') as HTMLElement;
     best.textContent = row.best;
     best.classList.toggle('fastest', row.fastest);
+    best.classList.toggle('record', row.lapRecord === true);
+    li.querySelector('.res-time')!.classList.toggle('record', row.raceRecord === true);
     if (row.fastest) best.title = 'Fastest lap of the race';
     list.appendChild(li);
   });

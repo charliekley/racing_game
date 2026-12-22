@@ -160,7 +160,7 @@ describe.each(TRACKS.map((t) => [t.name, t] as const))('class balance on %s', (_
     expect(spread).toBeLessThan(0.04);
   }, 120_000);
 
-  it('with normal-difficulty bots (drifting, tricks, items): light, medium and heavy lap times stay within 6%, and none is helpless', () => {
+  it('with normal-difficulty bots (drifting, tricks, items): light, medium and heavy lap times stay within 8%, and none is helpless', () => {
     const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const byClass = {} as Record<string, number>;
     for (const [cls, chars] of Object.entries(CLASS_REPS)) byClass[cls] = mean(chars.map((c) => botLapTime(track, 2, { character: c, kart: 0 })));
@@ -168,11 +168,9 @@ describe.each(TRACKS.map((t) => [t.name, t] as const))('class balance on %s', (_
     const spread = (Math.max(...times) - Math.min(...times)) / Math.min(...times);
     if (process.env.PRINT_LAPS) console.log('bots', def.name, byClass, `spread ${(spread * 100).toFixed(2)}%`);
     expect(Math.max(...times)).toBeLessThan(Infinity);
-    // Tolerance 9%: smooth ground following changed which lines/jumps bots manage on Switchback Summit; one bot seed is noisy.
-    // 12% since the calmer item odds: fewer Dash x3 packs for a lone bot cost the heavy karts the most (Palm Plaza,
-    // Midnight Midway: heavy about 10% slower than light in these 2-lap solo runs).
-    expect(byClass.light).toBeLessThan(byClass.heavy * 1.12); // a light kart is not helpless...
-    expect(byClass.heavy).toBeLessThan(byClass.light * 1.12); // ...and a heavy kart is not dominant either
-    expect(spread).toBeLessThan(0.12);
+    // One bot seed is noisy (which jumps and items it catches), hence more than the ~2% of the averaged sweep.
+    expect(byClass.light).toBeLessThan(byClass.heavy * 1.08); // a light kart is not helpless...
+    expect(byClass.heavy).toBeLessThan(byClass.light * 1.08); // ...and a heavy kart is not dominant either
+    expect(spread).toBeLessThan(0.08);
   }, 120_000);
 });

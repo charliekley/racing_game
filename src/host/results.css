@@ -79,9 +79,14 @@
 .res-crown:empty { display: none; }
 .res-kart { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.5em; color: var(--muted); font-weight: 500; }
 .res-time { font-weight: 800; }
-.res-best { font-size: 0.65em; color: var(--muted); min-width: 5.6em; text-align: right; }
+.res-best { font-size: 0.65em; color: var(--muted); min-width: 10.2em; text-align: right; }
 .res-best.fastest { color: var(--accent); font-weight: 700; }
 .res-best.fastest::before { content: 'Fastest '; }
+/* A new track record (lap in the small column, whole race in the big one). */
+.res-best.record { color: var(--accent); font-weight: 700; }
+.res-best.record::before { content: 'Lap record '; }
+.res-time.record::before { content: 'Record '; font-size: 0.65em; color: var(--accent); }
+.res-row.winner .res-time.record::before { color: inherit; }
 
 .res-actions { display: flex; gap: 1.6vw; justify-content: center; margin-top: 3vh; animation: res-row 0.5s ease-out var(--delay, 1.6s) both; }
 .res-btn { font: 800 clamp(14px, 2.4vh, 24px) var(--font); padding: 1.1vh 2.2vw; border-radius: 10px; border: 0; background: var(--line); color: var(--text); cursor: pointer; }

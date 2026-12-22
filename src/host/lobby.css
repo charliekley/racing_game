@@ -54,7 +54,7 @@
 .track-info { width: clamp(150px, 17vw, 340px); min-width: 0; }
 .track-label { display: none; }
 .track-name { font-size: clamp(17px, 3.1vh, 34px); font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.track-meta { color: var(--muted); font-size: clamp(12px, 1.7vh, 17px); line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.track-meta { color: var(--muted); font-size: clamp(12px, 1.7vh, 17px); line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-line; }
 .track-name.swap { animation: track-swap 0.2s ease-out; }
 @keyframes track-swap { from { opacity: 0; } }
 .arrow { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font: 700 24px/1 var(--font); padding: 0 0 4px; cursor: pointer; }

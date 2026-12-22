@@ -159,6 +159,7 @@ serves the files.
 | ⚙ | Settings: name, color, sensitivity, full-lock angle, invert, flip 180°, recenter |
 | ⟲ (top bar) | Recenter the wheel |
 | ping chip (top left) | Toggle debug overlay |
+| **How to play** (ready screen) | Start boost, drift boost, tricks and throwing backward; opens by itself the first time |
 | Middle of the screen | Position, lap, and a track map with every kart's dot (yours is bigger) |
 
 You can slide your thumb between GAS and BRAKE without lifting it.
@@ -231,6 +232,7 @@ Everything is mouse-clickable; players only use their phones.
 * The **gear button** (top right, with a summary like "4 racers · Normal bots") opens **Settings**: **Racers** (4 / 8 / 12 karts on the grid; bots fill the rest), **Bot difficulty** (Easy / Normal / Hard), **Graphics** (High / Medium / Low, see Performance below) and **Sound** (on / off). All are remembered on this computer (`?racers=12` and `?quality=low` override for testing).
 * Mode and track can be clicked too (the track arrows, the mode pills).
 * The small **X** on a player's quadrant removes that player: their slot frees up, their phone says "Removed from the game" with a **JOIN AGAIN** button, and it does not reconnect by itself.
+* **Records**: the best lap and best race of a person on each track are kept in the TV's browser (`src/host/records.ts`) and shown in the lobby and the results. Bots, and races where the autopilot helped out, do not count. Changing a track's length starts its records again.
 * Bots are only fill-ins for the grid (there is no way to add one as a player). They are named after their character ("Pip", "Rex"), preferring characters nobody picked; with more bots than characters a repeat gets a number ("Pip 2"). The same name shows on the HUD, results, standings, podium and phones. Fill-in bots have no screen and get colours nobody else has.
 * Silent development shortcuts: **G** / **Enter** start now, **Q** / **D** / **N** cycle graphics / bot difficulty / racers, **T** and **Left/Right** pick the track, **Up/Down** the mode, **Esc** or **Space** pauses a race for everyone (with *Resume* and *Back to lobby*), **`** toggles the debug readouts, **M** mutes.
 

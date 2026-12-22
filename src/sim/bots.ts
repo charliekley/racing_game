@@ -5,7 +5,7 @@
  * This file adds the "human" layer on top of it, one `Bot` per computer slot:
  *
  *  - difficulty (easy / normal / hard): pace, drifting, mistakes, item use, shortcuts, rocket starts;
- *  - personality from the character's weight class (light bots drift a lot, heavy bots are pushy);
+ *  - personality from the character's weight class (light bots drift a lot, heavy bots are pushy; never slower);
  *  - hop-drift through long corners and release the mini-turbo, tricks off ramps;
  *  - items used with some sense (dash on straights, shots when someone is in front, shield items held while leading);
  *  - dodging karts and slicks, getting unstuck, gentle rubber-banding against the best human;
@@ -200,16 +200,20 @@ interface Personality {
   driftEager: number;
   /** 0..1: how willing the bot is to fire items backwards / not dodge. Heavy bots bully. */
   aggression: number;
-  /** Corner speed fraction (see BotStyle.cornerSpeed). */
-  cornerSpeed: number;
 }
 
-/** Light karts are nimble drifters, heavy karts bulldoze and brake earlier because they turn wider. */
+/**
+ * Taste only, never pace: every class takes corners and drifts equally well, because the autopilot already
+ * slows down by the kart's own handling. (Heavy bots used to brake earlier and drift less on top of that, which made
+ * heavy drivers look up to 9% slower than they are.)
+ */
 const PERSONALITY: Record<WeightClass, Personality> = {
-  light: { driftEager: 1.25, aggression: 0.4, cornerSpeed: 0.8 },
-  medium: { driftEager: 1, aggression: 0.7, cornerSpeed: 0.76 },
-  heavy: { driftEager: 0.8, aggression: 1, cornerSpeed: 0.72 },
+  light: { driftEager: 1.25, aggression: 0.4 },
+  medium: { driftEager: 1, aggression: 0.7 },
+  heavy: { driftEager: 1, aggression: 1 },
 };
+/** Corner speed fraction of a normal bot (see BotStyle.cornerSpeed). */
+const CORNER_SPEED = 0.76;
 
 // ---------------------------------------------------------------------------
 // Rivals
@@ -374,7 +378,7 @@ export class Bot {
     this.style = {
       ...base,
       pace: this.skill.pace,
-      cornerSpeed: this.personality.cornerSpeed + this.skill.cornerBonus,
+      cornerSpeed: CORNER_SPEED + this.skill.cornerBonus,
       steerGain: this.skill.steerGain,
       // On a track that asks for it (`botTuning.wander`) the line sways: weak bots a lot, strong ones little.
       wanderScale: label === 'easy' ? 1.6 : label === 'normal' ? 0.8 : 0.5,

@@ -46,6 +46,8 @@ export interface SelectFlowActions {
   select(req: SelectRequest): void;
   /** The settings gear in the header. */
   settings(): void;
+  /** The "How to play" button on the READY screen. */
+  howTo(): void;
 }
 
 /** The short text under a player's name on the READY screen while they are still choosing. */
@@ -118,6 +120,7 @@ export class SelectFlow {
         <div class="sf-who"></div>
         <div class="sf-ready-slot"></div>
         <button type="button" class="sf-back sf-back-ready">Back</button>
+        <button type="button" class="sf-how">How to play</button>
       </section>`;
     this.root = root;
     this.head = root.querySelector('.sf-me') as HTMLElement;
@@ -166,6 +169,7 @@ export class SelectFlow {
     };
 
     // BACK on the READY screen: lobby = one step back (kart); after a race it is CHANGE = start again at the driver.
+    root.querySelector('.sf-how')!.addEventListener('click', () => actions.howTo());
     this.backBtn.addEventListener('click', () => actions.select({ stage: this.post === 'choose' ? 'character' : (previousStage('ready') ?? 'kart') }));
     this.render();
   }

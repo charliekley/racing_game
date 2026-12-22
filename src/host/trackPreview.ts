@@ -10,6 +10,8 @@ import { Track } from '../sim/track';
 import { drawMap, type MapData } from '../shared/mapDraw';
 import type { TrackDef } from '../track';
 import type { TrackCard } from '../shared/protocol';
+import { formatTime } from './raceTime';
+import type { RecordBook } from './records';
 import { TrackShooter } from '../render/trackShot';
 
 /**
@@ -35,6 +37,8 @@ function encodeShot(canvas: HTMLCanvasElement): string {
 
 export class TrackPreview {
   private cache = new Map<string, { data: MapData; length: number }>();
+  /** Track records to mention next to the length (set by main.ts). */
+  records: RecordBook | null = null;
   private ctx: CanvasRenderingContext2D;
   /** Rendered 3D pictures by track name (data URLs); filled in the background by `renderShots`. */
   private shots = new Map<string, string>();
@@ -125,7 +129,8 @@ export class TrackPreview {
   show(def: TrackDef): void {
     const entry = this.entry(def);
     this.nameEl.textContent = def.name;
-    this.metaEl.textContent = `${def.laps} laps · ${(entry.length / 1000).toFixed(1)} km`;
+    const best = this.records?.get({ name: def.name, laps: def.laps, length: entry.length }).lap;
+    this.metaEl.textContent = `${def.laps} laps · ${(entry.length / 1000).toFixed(1)} km${best ? `\nBest lap ${formatTime(best.time)} ${best.name}` : ''}`;
     this.nameEl.classList.remove('swap');
     void this.nameEl.offsetWidth; // restart the little pop animation
     this.nameEl.classList.add('swap');

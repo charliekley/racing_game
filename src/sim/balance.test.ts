@@ -84,16 +84,13 @@ describe('class balance in the sim (quick)', () => {
     { character: 10, kart: 0 }, // Rocco: heavy, top speed
     { character: 11, kart: 0 }, // Mabel: heavy, steady
   ];
-  it('two bot laps on every track: all picks finish and stay within 10% of each other (one bot seed is noisy; the full sweep checks the tight targets)', () => {
+  it('two bot laps on every track: all picks finish and stay within 12% of each other (one bot seed is noisy; the full sweep checks the tight targets)', () => {
     for (const def of TRACKS) {
       const track = new Track(def);
       const t = PICKS.map((p) => botRaceTime(track, 2, p));
       const spread = Math.max(...t) / Math.min(...t) - 1;
       expect(Math.max(...t), def.name).toBeLessThan(Infinity);
-      // 13% (12 with the original eight): one bot seed is noisy, and smoother ground following shifted Switchback Summit bot laps by a few seconds.
-      // 18% since the calmer item odds: a lone bot (it reads the middle of the odds table) now gets fewer Dash x3
-      // packs, and the heavy karts leaned on those boosts most (Midnight Midway: heavies ~3 s slower over 2 laps).
-      expect(spread, `${def.name} ${t.map((x) => x.toFixed(1))}`).toBeLessThan(0.18);
+      expect(spread, `${def.name} ${t.map((x) => x.toFixed(1))}`).toBeLessThan(0.12);
     }
   }, 120_000);
 });

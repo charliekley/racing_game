@@ -26,6 +26,8 @@ import { Flyover, introWanted } from '../render/fx/intro';
 import { crownLabel } from '../shared/wins';
 import { buildResults, type ResultRow, type ResultsExtras } from './resultsView';
 import type { Placing } from './series';
+import { formatTime } from './raceTime';
+import type { RecordBook } from './records';
 import { setKartDetail, type KartDetail } from '../render/kartModel';
 import { KartView } from '../render/kartView';
 import { reactionsForEvent, tailgateSide, type FaceContext } from '../render/kart/expression';
@@ -59,13 +61,6 @@ import type { ItemDisplay } from '../shared/protocol';
 import { musicForTrack, panForRect, type AudioEngine, type KartAudioState } from '../audio';
 
 const ordinalSuffix = (n: number) => (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
-
-export function formatTime(t: number): string {
-  if (!Number.isFinite(t) || t < 0) t = 0;
-  const m = Math.floor(t / 60);
-  const s = t - m * 60;
-  return `${m}:${s.toFixed(2).padStart(5, '0')}`;
-}
 
 /** Vibration patterns sent to phones (ms on/off). */
 const HAPTICS = {
@@ -247,6 +242,10 @@ export class Game {
   tap: RaceTap | null = null;
   /** Remote screen: where the race comes from instead of the simulation (set before `start`). */
   feed: RaceFeed | null = null;
+  /** Track records (set by main.ts); null = none are kept (tests, remote screen). */
+  records: RecordBook | null = null;
+  /** People whose phone dropped out in this race: the autopilot drove for them, so they set no records. */
+  private readonly helped = new Set<number>();
   /** Remote screen: this race's flyover has been shown. */
   private introShown = false;
   private itemPool: ItemMeshPool;
@@ -527,6 +526,7 @@ export class Game {
     this.bots = new BotPack(this.botDifficulty, (slot) => !this.isBot(slot), new Map([...this.botRoster].map(([slot, e]) => [slot, e.rating])));
     if (this.sipKart) this.world.items!.cheersFor = new Set(racing.filter((s) => !this.isBot(s)));
     this.phoneGone.clear();
+    this.helped.clear();
     this.photoFinish = false;
     this.photo.skip();
     this.photoPlayed = false;
@@ -640,7 +640,10 @@ export class Game {
       this.phoneGone.set(v.slot, gone);
       const away = gone > AUTOPILOT_AFTER;
       if (away === race.away.has(v.slot)) continue;
-      if (away) race.away.add(v.slot);
+      if (away) {
+        race.away.add(v.slot);
+        this.helped.add(v.slot);
+      }
       else race.away.delete(v.slot);
       v.hud.showBanner(away ? 'PHONE LOST: AUTOPILOT' : 'BACK IN CONTROL', 2.5, this.elapsed);
     }
@@ -1406,6 +1409,20 @@ export class Game {
     }
   }
 
+  /** Check the people's times against the track records and mark new ones in the table. */
+  private enterRecords(rows: ResultRow[]): void {
+    const race = this.world.race!;
+    if (!this.records || this.devItem !== null) return;
+    const people = rows.filter((r) => this.players.slots.slots[r.slot!]?.owner.kind === 'phone' && !this.helped.has(r.slot!));
+    const { name, laps } = this.track.def;
+    const fresh = this.records.submit({ name, laps, length: this.track.length }, people.map((row) => {
+      const r = race.racers.get(row.slot!)!;
+      return { name: row.name, bestLap: r.lapTimes.length ? Math.min(...r.lapTimes) : null, raceTime: r.finished && race.totalLaps === laps ? r.finishTime : null };
+    }));
+    if (fresh.lap !== null) people[fresh.lap].lapRecord = true;
+    if (fresh.race !== null) people[fresh.race].raceRecord = true;
+  }
+
   private showResults(): void {
     const race = this.world.race!;
     // Whoever finished 1st gets a crown (every race, every mode, fill-in bots too). Counted BEFORE the table is built, so it shows the new total.
@@ -1434,6 +1451,7 @@ export class Game {
     // Mark the single fastest lap of the race.
     const fastest = Math.min(...rows.map((r) => r.best));
     if (Number.isFinite(fastest)) rows.find((r) => r.best === fastest)!.row.fastest = true;
+    this.enterRecords(rows.map((r) => r.row));
     // Series hook: places are taken from the ranking order (always unique, even for DNFs).
     const placings: Placing[] = race.standings().map((slot, i) => ({ slot, place: i + 1, human: !this.isBot(slot) }));
     const extras = this.callbacks.onRaceResults?.(placings, this.fillColors, this.botRoster);

@@ -7,6 +7,7 @@ import { CHARACTERS, KART_BODIES } from '../shared/characters';
 import type { SelectStage } from '../shared/selectStage';
 import { drawKartPicture, drawPortrait } from './portrait';
 import { KickedView } from './kickedView';
+import { HowTo } from './howTo';
 import { SelectFlow } from './selectFlow';
 import { SeriesMenu } from './seriesMenu';
 
@@ -68,8 +69,11 @@ if (q.has('sheet')) {
   menu.update(info, null, false);
   menu.sync('setup');
 } else {
-  const flow = new SelectFlow({ select: () => {}, settings: () => {} });
-  stage.appendChild(flow.root);
+  // ?how: with "How to play" open.
+  const howTo = new HowTo();
+  const flow = new SelectFlow({ select: () => {}, settings: () => {}, howTo: () => howTo.open() });
+  stage.append(flow.root, howTo.root);
+  if (q.has('how')) howTo.open();
   flow.setHeader(`P1 · ${q.get('name') ?? 'Charlie'}`);
   flow.setVisible(true);
   const picks = { character: Number(q.get('char') ?? 3), kart: Number(q.get('kart') ?? 0) };
@@ -79,11 +83,11 @@ if (q.has('sheet')) {
   if (post === 'choose' || post === 'wait') {
     const mk = (slot: number, name: string, ready: boolean, wins: number) => ({ slot, name, color: slot, connected: true, ready, stage: 'ready' as const, wins });
     flow.setPlayers([mk(0, q.get('name') ?? 'Charlie', true, 2), mk(1, 'Eli', false, 0), mk(2, 'Fay', true, 1)], 0);
-    flow.setPost(post, post === 'choose' ? 'READY?' : 'NEXT RACE');
+    flow.setPost(post, post === 'choose' ? 'Ready?' : 'Next race');
     if (post === 'choose') {
       const btn = document.createElement('button');
       btn.className = 'ready-btn';
-      btn.textContent = 'READY';
+      btn.textContent = 'Ready';
       flow.readySlot.appendChild(btn);
     } else {
       const names = ['Charlie', 'Pip', 'Eli', 'Rex', 'Fay', 'Mochi', 'Bolt', 'Sable 2', 'Bruno', 'Juno', 'Fizz', 'Rex 2'];

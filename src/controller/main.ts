@@ -42,6 +42,7 @@ import {
   vibrate,
 } from './device';
 import { ItemView } from './itemView';
+import { HowTo } from './howTo';
 import { SelectFlow, type PostMode, type StandingChip } from './selectFlow';
 import { FIRST_FILL_BOT_SLOT } from '../shared/colors';
 import { crownLabel, sanitizeWins } from '../shared/wins';
@@ -260,9 +261,12 @@ function startPlaying() {
 
 // --- Pre-race flow (name -> character -> kart -> ready): full-screen on top of the pad while in the lobby / results ---
 // The host decides the stage; every tap here is a `select` message and the screen follows the host's answer.
+const howTo = new HowTo();
+$('stage').appendChild(howTo.root);
 const flow = new SelectFlow({
   select: (req) => link?.sendEvent({ t: 'select', ...req }),
   settings: () => openSettings(),
+  howTo: () => howTo.open(),
 });
 $('stage').appendChild(flow.root);
 // The race-mode line (menu button / standings) and the RACE AGAIN button live on the READY screen.
@@ -273,6 +277,8 @@ function updateFlowVisibility() {
   const between = phase === 'lobby' || phase === 'results';
   updatePostMode();
   flow.setVisible(between);
+  if (!between) howTo.close();
+  else if (phase === 'lobby' && flow.currentStage === 'ready') howTo.openOnce();
 }
 
 /**
