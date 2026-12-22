@@ -10,6 +10,7 @@
  *   /            -> index.html            (tiny landing page)
  *   /host/       -> host/index.html       (the game, on the TV)
  *   /controller/ -> controller/index.html (the phone controller)
+ *   /screen/     -> screen/index.html     (a remote screen: watch a race from far away)
  *   /karts/      -> karts/index.html      (dev page: kart model preview)
  *   /host/podium-dev.html -> dev page: 3D podium + fake scoreboard
  */
@@ -67,6 +68,7 @@ export default defineConfig(({ command }) => ({
         main: `${root}index.html`,
         host: `${root}host/index.html`,
         controller: `${root}controller/index.html`,
+        screen: `${root}screen/index.html`,
         karts: `${root}karts/index.html`,
         podiumDev: `${root}host/podium-dev.html`,
       },

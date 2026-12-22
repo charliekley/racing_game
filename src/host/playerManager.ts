@@ -19,6 +19,7 @@ import {
   type HostToController,
 } from '../shared/protocol';
 import type { HostTransport, Link } from '../shared/net/transport';
+import { isWatchMessage } from '../screen/messages';
 import { botLoadoutFor } from '../sim/classes';
 import { Signal } from '../shared/signal';
 import { WinTally } from '../shared/wins';
@@ -66,6 +67,9 @@ export class PlayerManager {
   readonly wins = new WinTally();
   /** Fires whenever lobby-visible state changes (joins, leaves, ready, names...). */
   readonly onLobbyChange = new Signal<void>();
+
+  /** A link introduced itself as a REMOTE SCREEN: not a player, so it leaves our books (see src/screen/broadcaster.ts). */
+  readonly onScreen = new Signal<Link>();
 
   private sessions = new Set<PhoneSession>();
   private sessionBySlot = new Map<number, PhoneSession>();
@@ -327,8 +331,14 @@ export class PlayerManager {
     };
     this.sessions.add(session);
 
-    link.onEvent.add((msg) => {
+    const unsubscribe = link.onEvent.add((msg) => {
       session.lastHeardAt = performance.now();
+      if (!session.clientId && isWatchMessage(msg)) {
+        unsubscribe();
+        this.sessions.delete(session); // no heartbeat, no slot, no lobby entry
+        this.onScreen.emit(link);
+        return;
+      }
       if (isControllerMessage(msg)) this.handleMessage(session, msg);
     });
     link.onInput.add((data) => {

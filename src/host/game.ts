@@ -29,7 +29,7 @@ import type { Placing } from './series';
 import { setKartDetail, type KartDetail } from '../render/kartModel';
 import { KartView } from '../render/kartView';
 import { reactionsForEvent, tailgateSide, type FaceContext } from '../render/kart/expression';
-import { CHARACTERS, DEFAULT_LOADOUT, KART_BODIES, sanitizeLoadout } from '../shared/characters';
+import { CHARACTERS, DEFAULT_LOADOUT, KART_BODIES, sanitizeLoadout, type Loadout } from '../shared/characters';
 import { ItemMeshPool, animateItemBox, buildEntityMesh, buildHeldItemMesh, buildItemBox, buildRocketShell, buildStormCloud } from '../render/itemMeshes';
 import { splitLayout, toViewport, type Rect } from '../render/layout';
 import { CannonView } from '../render/cannonView';
@@ -122,6 +122,39 @@ export interface GameCallbacks {
   onQualityStepDown?(): void;
 }
 
+// --- Seams for the remote screen (src/screen/). Both are optional; without them Game behaves as always. ---
+
+/** The parts of PlayerManager that Game uses (a remote screen passes a stand-in without any phones behind it). */
+export type GamePlayers = Pick<
+  PlayerManager,
+  'slots' | 'isBot' | 'winsOfSlot' | 'recordWin' | 'inputFor' | 'sendTo' | 'broadcast' | 'setTrackMessage' | 'levelPending' | 'endLevelCheck' | 'onRemoved'
+>;
+
+/** HOST: somebody who follows the race from outside. Game tells it what happens; it never changes anything. */
+export interface RaceTap {
+  raceStarted(world: World, info: { track: string; laps: number; knockout: boolean; racers: { slot: number; name: string; color: number; bot: boolean; loadout: Loadout; wins: number }[] }): void;
+  /** The events of simulation step number `tick`. */
+  events(tick: number, events: readonly WorldEvent[]): void;
+  /** Once per rendered frame. `rate` = speed of the simulation (1 normal, 0 standing still). */
+  frame(state: { tick: number; rate: number; intro: boolean; hold: boolean }): void;
+  raceResults(rows: readonly ResultRow[], extras: ResultsExtras | undefined): void;
+}
+
+/** REMOTE SCREEN: takes the place of the simulation. Game never ticks its World then; the feed fills it in. */
+export interface RaceFeed {
+  /** Everybody in the race, in grid order (`start` gets only the slots that have a view on THIS screen). */
+  readonly slots: readonly number[];
+  readonly laps: number;
+  readonly roster: ReadonlyMap<number, BotEntry>;
+  /** The host is showing the flyover / holds the karts on the grid. */
+  readonly intro: boolean;
+  readonly hold: boolean;
+  /** A race was set up in `world`: make it ready to be written to. */
+  prepare(world: World): void;
+  /** Bring `world` to the moment to draw, `dt` seconds after the last one. Returns the events that happened. */
+  advance(world: World, dt: number): WorldEvent[];
+}
+
 /** A computer driver that fills the grid up to the RACERS count (slot 4 and up): a kart with no screen, HUD or camera of its own. */
 interface BotKart {
   slot: number;
@@ -137,6 +170,8 @@ interface PlayerView {
   rect: Rect;
 }
 
+/** Remote screen: the map sits in the lower right corner, whatever the number of views. */
+const FEED_MINIMAP: Rect = { x: 0.8, y: 0.66, w: 0.19, h: 0.32 };
 /** How long (s) the grid waits for phones that have not confirmed they are level. */
 const LEVEL_TIMEOUT = 30;
 /** Seconds a phone may be gone before the autopilot takes the wheel (a short Wi-Fi hiccup should not). */
@@ -206,6 +241,12 @@ export class Game {
   knockout = false;
   /** AUDIO: set by main.ts; null = silent (every use below is optional-chained). */
   audio: AudioEngine | null = null;
+  /** Host: the remote screens' sender (set by main.ts). */
+  tap: RaceTap | null = null;
+  /** Remote screen: where the race comes from instead of the simulation (set before `start`). */
+  feed: RaceFeed | null = null;
+  /** Remote screen: this race's flyover has been shown. */
+  private introShown = false;
   private itemPool: ItemMeshPool;
   // --- Game feel (see src/render/fx/*) ---
   /** All particles, skid marks and one-shot bursts. */
@@ -241,7 +282,7 @@ export class Game {
 
   constructor(
     private readonly container: HTMLElement,
-    private readonly players: PlayerManager,
+    private readonly players: GamePlayers,
     private readonly callbacks: GameCallbacks,
     quality: QualitySettings,
   ) {
@@ -268,7 +309,11 @@ export class Game {
     this.fx = new GameFx(this.scene, quality);
     this.fx.setTheme(this.track.def.theme.offroad);
     this.world = new World(this.track, this.track);
-    this.loop = new FixedStepLoop(() => this.handleEvents([...this.world.tick((slot) => this.inputFor(slot)), ...this.bots.drainEvents()]), SIM_DT);
+    this.loop = new FixedStepLoop(() => {
+      const events = [...this.world.tick((slot) => this.inputFor(slot)), ...this.bots.drainEvents()];
+      this.tap?.events(this.loop.tick + 1, events); // (the loop counts this step after we return)
+      this.handleEvents(events);
+    }, SIM_DT);
     // Knockout: a player who leaves is out of the race right away.
     this.players.onRemoved.add((slot) => this.world.race?.removeRacer(slot));
 
@@ -448,7 +493,7 @@ export class Game {
     }
   }
 
-  /** Start a new race with a kart and a viewport for each slot. */
+  /** Start a new race with a kart and a viewport for each slot. (With a `feed`, `slots` are the views; the feed knows all racers.) */
   start(slots: number[]): void {
     for (const v of this.views) {
       v.kart.dispose(this.scene);
@@ -457,21 +502,25 @@ export class Game {
     for (const b of this.botKarts) b.kart.dispose(this.scene);
     this.world = new World(this.track, this.track);
     // RACERS: bots without a screen fill the grid up to the chosen count (people and lobby bots keep slots 0..3, these use 4..11).
-    const fill = fillBotSlots(slots.length, this.racers);
-    const racing = [...slots, ...fill];
+    const feed = this.feed;
+    const people = feed ? feed.slots.filter((s) => !isFillBot(s)) : slots;
+    const fill = feed ? feed.slots.filter(isFillBot) : fillBotSlots(slots.length, this.racers);
+    const racing = [...people, ...fill];
     this.fillColors = fillBotColors(
-      slots.map((s) => colorHex(this.players.slots.slots[s]?.color ?? s)),
+      people.map((s) => colorHex(this.players.slots.slots[s]?.color ?? s)),
       fill,
     );
     // The fill-in bots are named after their characters, preferring ones no person picked.
     const reuse = this.seriesRoster && fill.every((slot) => this.seriesRoster!.has(slot));
-    this.botRoster = reuse ? this.seriesRoster! : buildBotRoster(fill, slots.map((s) => this.players.slots.slots[s]?.loadout.character ?? -1));
+    this.botRoster = feed ? feed.roster : reuse ? this.seriesRoster! : buildBotRoster(fill, slots.map((s) => this.players.slots.slots[s]?.loadout.character ?? -1));
     // Classes: each slot's character + kart body decides its physics (sim/classes.ts) and its look.
     const loadouts = new Map(racing.map((slot) => [slot, this.players.slots.slots[slot]?.loadout ?? this.botRoster.get(slot)?.loadout ?? DEFAULT_LOADOUT] as const));
     // Knockout: more laps, and the sim runs the elimination rules (sim/knockout.ts).
-    const laps = this.knockout ? knockoutLaps(this.track.def.laps, this.track.length, racing.length) : this.track.def.laps;
+    const laps = feed ? feed.laps : this.knockout ? knockoutLaps(this.track.def.laps, this.track.length, racing.length) : this.track.def.laps;
     // `humans`: the race ends as soon as every person has finished (the bots get estimated times; nobody waits for them).
     this.world.startRace(racing, laps, loadouts, { knockout: this.knockout, humans: racing.filter((s) => !this.isBot(s)) });
+    feed?.prepare(this.world);
+    this.introShown = false;
     // Each fill-in bot drives at its roster tier (strong ... weak around the chosen difficulty).
     this.bots = new BotPack(this.botDifficulty, (slot) => !this.isBot(slot), new Map([...this.botRoster].map(([slot, e]) => [slot, e.rating])));
     if (this.sipKart) this.world.items!.cheersFor = new Set(racing.filter((s) => !this.isBot(s)));
@@ -516,8 +565,8 @@ export class Game {
       // The slot colour is for the HUD badge and minimap; the kart itself is painted from the character's palette (KartView).
       return { slot, kart: new KartView(this.scene, color, loadouts.get(slot)), chase, hud, rect: layout.views[i] };
     });
-    this.botKarts = fill.map((slot) => ({ slot, kart: new KartView(this.scene, slotColor(slot, undefined, this.fillColors), loadouts.get(slot)) }));
-    this.minimap.place(layout.minimap);
+    this.botKarts = racing.filter((slot) => !slots.includes(slot)).map((slot) => ({ slot, kart: new KartView(this.scene, slotColor(slot, undefined, this.fillColors), loadouts.get(slot)) }));
+    this.minimap.place(feed ? FEED_MINIMAP : layout.minimap);
     this.applyViewScaling();
 
     // Phones draw a minimap: send them the track outline (about 12 m between points) plus the rich map data, once.
@@ -531,8 +580,21 @@ export class Game {
     this.fx.reset();
     this.boxWasActive = this.world.items!.boxes.map((b) => b.active);
     this.endIntro();
-    if (introWanted(location.search)) this.beginIntro();
+    if (!feed && introWanted(location.search)) this.beginIntro(); // (a remote screen follows the host: see syncIntro)
     this.warmUp();
+    this.tap?.raceStarted(this.world, {
+      track: this.track.def.name,
+      laps,
+      knockout: this.knockout,
+      racers: racing.map((slot) => ({
+        slot,
+        name: this.players.slots.slots[slot]?.name ?? this.botRoster.get(slot)?.name ?? `P${slot + 1}`,
+        color: this.players.slots.slots[slot]?.color ?? 0, // (fill-in bots: worked out from the people's colours, see fillBotColors)
+        bot: this.isBot(slot),
+        loadout: loadouts.get(slot)!,
+        wins: this.players.winsOfSlot(slot),
+      })),
+    });
 
     this.loop.reset();
     this.adaptive.reset(this.adaptive.scale); // shader compiles and texture uploads at race start must not count as slowness
@@ -550,6 +612,11 @@ export class Game {
   /** Computer driver? Lobby bots (B) and the RACERS fill-in bots (slot 4 and up). */
   private isBot(slot: number): boolean {
     return isFillBot(slot) || this.players.isBot(slot);
+  }
+
+  /** A person whose view is on THIS screen: their sounds are "ours" (on the host that is every person). */
+  private isOurs(slot: number): boolean {
+    return !this.isBot(slot) && this.viewOf(slot) !== undefined;
   }
 
   /** The 3D kart of any racer, with or without a screen. */
@@ -596,16 +663,23 @@ export class Game {
   frame(dt: number): void {
     this.adaptive.frame(performance.now(), !this.resultsShown);
     this.elapsed += dt;
+    // Remote screen: the feed fills in the World (instead of `loop.advance` below) and says whether the host is still in its flyover.
+    const feed = this.feed;
+    if (feed) {
+      this.handleEvents(feed.advance(this.world, dt));
+      this.syncIntro(feed);
+    }
     // While the intro flyover plays the simulation is paused (karts wait on the grid).
     if (this.flyover.tick(dt)) this.endIntro();
     // Afterwards the karts keep waiting until every phone has set its "straight ahead" (see PlayerManager.startLevelCheck).
     this.watchPhones(dt);
-    const levelling = this.waitForLevel(dt);
-    const intro = this.flyover.active || levelling;
+    const levelling = feed ? feed.hold : this.waitForLevel(dt);
+    const intro = this.flyover.active || (levelling && !feed);
     // Photo finish: slow motion = feed the fixed-step loop less time (the sim still steps in exact 1/60 s steps, only fewer per second).
     const timeScale = this.photo.tick(dt);
     const sdt = dt * timeScale; // "slowed" seconds: particles and the camera follow the slow motion too
-    const alpha = intro ? 1 : this.loop.advance(sdt);
+    const alpha = intro || feed ? 1 : this.loop.advance(sdt);
+    this.tap?.frame({ tick: this.loop.tick, rate: intro ? 0 : timeScale, intro: this.flyover.active, hold: intro });
     const race = this.world.race!;
     this.visualTime += sdt;
     this.trackView.update(this.visualTime, intro ? undefined : race.time);
@@ -667,7 +741,7 @@ export class Game {
     if (sharedShadow) followWithSun(this.sun, cx, cz, spread + this.quality.shadowRadius + 12);
 
     // Countdown numbers on every HUD.
-    if (race.phase === 'countdown' && !intro) {
+    if (race.phase === 'countdown' && !intro && !levelling) {
       const n = Math.max(1, Math.ceil(-race.time));
       if (n !== this.lastCountdown) {
         this.lastCountdown = n;
@@ -706,7 +780,7 @@ export class Game {
         const k = this.world.karts.get(slot)!;
         const st = states[i];
         st.slot = slot;
-        st.human = !this.isBot(slot);
+        st.human = this.isOurs(slot);
         st.speed = k.speed;
         st.boosting = k.boostTime > 0 || k.rocketTime > 0; // (a rocket revs high)
         st.grounded = k.grounded;
@@ -829,7 +903,8 @@ export class Game {
     }
 
     // Results screen a moment after the race ends.
-    if (this.doneAt !== null && !this.resultsShown && this.elapsed - this.doneAt > 2.5) {
+    // (A remote screen shows the standings the host sends instead: see src/screen/main.ts.)
+    if (!feed && this.doneAt !== null && !this.resultsShown && this.elapsed - this.doneAt > 2.5) {
       this.resultsShown = true;
       this.showResults();
       this.audio?.results(); // AUDIO: fanfare + results loop
@@ -894,6 +969,14 @@ export class Game {
     return this.flyover.active || this.photo.active;
   }
 
+  /** Remote screen: play the flyover while the host plays it, and stop when the host has moved on. */
+  private syncIntro(feed: RaceFeed): void {
+    if (!feed.intro && this.flyover.active) this.endIntro();
+    if (!feed.intro || this.introShown) return;
+    this.introShown = true;
+    this.beginIntro();
+  }
+
   /** Start the pre-race flyover: hide the HUD and show the track name. */
   private beginIntro(): void {
     this.flyover.start();
@@ -902,7 +985,7 @@ export class Game {
     t.className = 'intro-title';
     t.textContent = this.track.def.name.toUpperCase(); // textContent: never treat strings as HTML
     const sub = document.createElement('small');
-    sub.textContent = `${this.world.race?.totalLaps ?? this.track.def.laps} laps${this.knockout ? ' · knockout' : ''} · Space to skip`;
+    sub.textContent = `${this.world.race?.totalLaps ?? this.track.def.laps} laps${this.knockout ? ' · knockout' : ''}${this.feed ? '' : ' · Space to skip'}`;
     t.appendChild(sub);
     this.hudLayer.appendChild(t);
     this.introTitle = t;
@@ -1124,7 +1207,7 @@ export class Game {
 
   private handleEvents(events: WorldEvent[]): void {
     // AUDIO: one call turns every event into sounds (mapping lives in src/audio/mapping.ts).
-    this.audio?.handleEvents(events, { isHuman: (s) => !this.isBot(s), totalLaps: this.world.race?.totalLaps ?? this.track.def.laps });
+    this.audio?.handleEvents(events, { isHuman: (s) => this.isOurs(s), totalLaps: this.world.race?.totalLaps ?? this.track.def.laps });
     for (const e of events) {
       this.reactFx(e);
       this.reactFaces(e); // driver faces: events (and bot moods) become expressions and head turns
@@ -1197,7 +1280,7 @@ export class Game {
           // Only the final lap gets a banner; the lap counter covers the rest.
           if (e.lap + 1 === this.world.race?.totalLaps) {
             this.viewOf(e.slot)?.hud.showBanner('FINAL LAP!', 1.9, this.elapsed);
-            if (!this.isBot(e.slot)) this.audio?.setFinalLap(true); // AUDIO: music 15% faster
+            if (this.isOurs(e.slot)) this.audio?.setFinalLap(true); // AUDIO: music 15% faster
           }
           break;
         }
@@ -1346,6 +1429,7 @@ export class Game {
     // Series hook: places are taken from the ranking order (always unique, even for DNFs).
     const placings: Placing[] = race.standings().map((slot, i) => ({ slot, place: i + 1, human: !this.isBot(slot) }));
     const extras = this.callbacks.onRaceResults?.(placings, this.fillColors, this.botRoster);
+    this.tap?.raceResults(rows.map((r) => r.row), extras);
     buildResults(
       this.results,
       rows.map((r) => r.row),

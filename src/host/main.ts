@@ -35,6 +35,7 @@ import { DEV_TRACKS, TRACKS, type TrackDef } from '../track';
 import { AudioEngine } from '../audio'; // AUDIO
 import { enableWakeLock } from '../shared/wakeLock';
 import { FrameClock } from './frameClock';
+import { ScreenHost } from '../screen/broadcaster';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -43,6 +44,9 @@ const ROOM_STORAGE_KEY = 'tiltkart.hostRoom';
 const transport = new PeerHostTransport();
 const keys = new KeyboardState();
 const players = new PlayerManager(transport, keys);
+// Remote screens (/screen/): friends far away who watch the race on their own computer. Does nothing until one connects.
+const screens = new ScreenHost(players);
+if (import.meta.env.DEV) (window as unknown as { __screens?: ScreenHost }).__screens = screens; // debugging aid
 // AUDIO: starts silent, unlocks itself on the first key press / click / gamepad button. M = mute.
 const audio = new AudioEngine();
 audio.playMusic('lobby');
@@ -517,6 +521,7 @@ function startDriving() {
   // ?quality=... in the address is for testing and measuring: keep that preset exactly as it is (no adaptive scaling).
   if (URL_QUALITY) game.adaptive.enabled = false;
   game.audio = audio; // AUDIO
+  game.tap = screens;
   game.setTrack(seriesHost.currentTrack()); // the lobby's track, or the series' next one
   game.botDifficulty = botDifficulty;
   game.racers = racers; // RACERS: bots fill the grid up to this many karts
@@ -552,6 +557,7 @@ function setPaused(on: boolean) {
   if (game) game.paused = on;
   audio.setPaused(on);
   players.setPaused(on);
+  screens.setPaused(on);
   pauseEl.classList.toggle('hidden', !on);
 }
 $('pause-resume').addEventListener('click', () => setPaused(false));

@@ -141,6 +141,34 @@ racing_game/
   the two `main.ts` files. To use a self-hosted PeerJS server, just change
   `PEER_OPTIONS` in `peerTransport.ts` (`host`, `port`, `path`, `secure`).
 
+## Remote screen
+
+A friend in another city plays with their phone as usual and opens **/screen/** on their own laptop to see their
+view. Sending the TV's picture as video would add too much delay, so the host sends the *state of the race* and the
+laptop draws it with the same renderer.
+
+```
+host:   World.tick 60/s -> capture.ts -> snapshot.ts (bytes) --- unreliable channel, 30/s --->  screen:
+        World events, race start, results, pause ------------------ reliable channel ------->  playback.ts -> World -> Game
+```
+
+* **Host** (`src/screen/broadcaster.ts`): a link that opens with `watch` instead of `hello` is handed over by
+  `PlayerManager.onScreen`. It is not a player: no slot, not in the lobby list, nobody waits for it. At most 4 screens.
+  `Game.tap` (interface `RaceTap`) reports what happens in the race; with no screen connected it costs nothing.
+* **Snapshot** (`src/shared/net/snapshot.ts`): every kart, item box and item object in about 450 bytes for 12 karts. Always
+  complete, so a lost packet costs only itself and a screen can join mid-race. Hazards are pure functions of the race
+  clock, so only the clock is sent. Change the layout -> bump `SNAPSHOT_VERSION` and `SCREEN_VERSION`.
+* **Playback** (`src/screen/playback.ts`): packets arrive unevenly, so the picture runs a little behind the newest one
+  (40 ms, up to 200 ms on a bad network) and is drawn *between* two snapshots. Time is counted in simulation steps, not
+  wall-clock time, so slow motion and pause need no special case.
+* **Screen** (`src/screen/main.ts`): builds an ordinary `World` for the track but never ticks it; `Game.feed` (interface
+  `RaceFeed`, implemented by `remoteRace.ts`) writes the snapshots into it, and karts, HUD, map, effects and sound work
+  as on the TV. Events (hits, laps, item pickups) carry their step number and play when the picture gets there.
+* **New state in the simulation?** If a kart or item gets a new visible property, add it to the snapshot
+  (`capture.ts` + `snapshot.ts`), or it will not show on remote screens. New `WorldEvent` kinds must be listed in
+  `messages.ts` (the compiler says so).
+* Everything received is checked before use (`decodeSnapshot`, `parseRace`, ...); names only ever go into `textContent`.
+
 ## Why HTTPS everywhere
 
 Browsers only expose motion sensors (and WebRTC, Wake Lock…) to "secure
