@@ -25,10 +25,9 @@ import { CHARACTERS, paletteFor } from '../../shared/characters';
 import type { SelectionView } from '../../host/selectionHub';
 import { buildKartModel, type KartDetail, type KartModel } from '../kartModel';
 import { buildFlame } from '../effects';
-import { DriverRig, type DriverInput } from './driverRig';
+import { DriverRig, IDLE_INPUT, type DriverInput } from './driverRig';
 import { BLINK, DriverFace } from './expression';
 import { LruCache } from './modelCache';
-import { applyPickPose } from './driverPose';
 import { NEUTRAL_PICK, PICK_DURATION, facesDue, fitDistance, pickPose, popIn, type PickPose } from './pickAnim';
 
 /** A rectangle in CSS pixels, relative to the container the canvas fills (y from the top). */
@@ -128,9 +127,7 @@ interface Entry {
   frame: { headY: number; kartY: number; kartZ: number; kartRadius: number };
 }
 
-const baseInput = (): DriverInput => ({
-  steer: 0, bodyRoll: 0, accel: 0, speed01: 0, drift: 0, boosting: false, airborne: false, trick: -1, spun: false, celebrate: false, look: 0, lookSide: 1,
-});
+const baseInput = (): DriverInput => ({ ...IDLE_INPUT });
 
 function buildEntry(character: number, kart: number, detail: KartDetail, silhouette: boolean, flat: THREE.Material): Entry {
   const model = buildKartModel('#888888', kart, character, detail, paletteFor(character));
@@ -402,7 +399,7 @@ class Stage {
     for (let i = 0; i < fi.length; i++) fi[i] = face.weights[i];
     if (pose.blink > fi[BLINK]) fi[BLINK] = pose.blink;
     const inp = this.input;
-    inp.celebrate = pose.armsUp > 0.5 || (stage === 'ready' && this.readyT > 0.9);
+    inp.celebrate = stage === 'ready' && this.readyT > 0.9;
     e.rig.update(dt, inp);
     this.applyPose(e, pose, stage === 'character' || stage === 'name' ? this.turn.rotation.y - this.az : 0);
 
@@ -415,12 +412,12 @@ class Stage {
 
     // --- Sparkles.
     this.updateSparks(dt);
-    this.updateCamera(dt, stage);
+    this.updateCamera(dt, stage, pose.lift);
   }
 
   /** Add the pick pose and the idle breathing to the driver pieces (the rig has just written the base pose). */
   private applyPose(e: Entry, p: PickPose, lookOffset: number): void {
-    applyPickPose(e.model, p, Math.sin(this.t * 2.1) * 0.012, Math.sin(this.t * 1.3) * 0.025, lookOffset);
+    e.rig.applyPick(p, Math.sin(this.t * 2.1) * 0.012, Math.sin(this.t * 1.3) * 0.025, lookOffset);
   }
 
   private updateSparks(dt: number): void {
@@ -448,7 +445,7 @@ class Stage {
   }
 
   /** Where the camera wants to be for the current stage, and a smooth move toward it. */
-  private updateCamera(dt: number, stage: SelectionView['stage']): void {
+  private updateCamera(dt: number, stage: SelectionView['stage'], lift: number): void {
     const aspect = this.camera.aspect;
     let wantEl = 0.3;
     let wantAz = 0.45;
@@ -482,13 +479,19 @@ class Stage {
     }
     if (orbit) this.az += dt * ORBIT_SPEED;
     else this.az = chase(this.az, nearAngle(wantAz, this.az), dt, 0.3);
+    // High jumps (Juno's somersault) would leave the picture: tilt up a little and step back with them.
+    if (stage === 'character' || stage === 'kart') {
+      wantTy += lift * 0.45;
+      radius += lift * 0.5;
+    }
     const wantDist = fitDistance(radius, FOV, aspect);
     const first = !this.camSet;
     this.camSet = true;
     const tau = first ? 0.0001 : 0.35;
     this.el = chase(this.el, wantEl, dt, tau);
-    this.dist = chase(this.dist, wantDist, dt, tau);
-    this.ty = chase(this.ty, wantTy, dt, tau);
+    const follow = lift > 0.3 ? Math.min(tau, 0.12) : tau; // (the jump lasts half a second: keep up)
+    this.dist = chase(this.dist, wantDist, dt, follow);
+    this.ty = chase(this.ty, wantTy, dt, follow);
     const shake = this.shakeT * 0.05;
     const cx = Math.sin(this.az) * Math.cos(this.el) * this.dist;
     const cy = Math.sin(this.el) * this.dist + this.ty;

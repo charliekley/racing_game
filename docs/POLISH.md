@@ -91,9 +91,19 @@ to a few lines, and say so in your final report.
 
 ## Driver clearance pass (heads vs kart parts)
 
-The bigger heads clipped into roll cages, seats and engines. Now guarded by `src/render/kart/clearance.test.ts`: every one of the 12 characters on every one of the 4 bodies is posed at rest, at the extremes of the rig (steer + lean, look back, boost, drift, celebrate, spun out, trick spin) and through the 8 pick animations, and no head, torso (tails, backpack), arm or leg may overlap a kart part by more than 2 cm (`CLEARANCE_TOLERANCE`). The measuring code is `kart/clearance.ts` (surface samples + signed distance) and `kart/clearanceCheck.ts` (poses and which contacts are allowed: the driver may sit in the hull and seat, the hands may hold the wheel). Kart builders label parts with `b.tag = 'hull' | 'seat' | 'column' | 'frame'` (only the test reads it).
+The bigger heads clipped into roll cages, seats and engines. Now guarded by `src/render/kart/clearance.test.ts`: every one of the 12 characters on every one of the 4 bodies is posed at rest, at the extremes of the rig (steer + lean, look back, boost, drift, celebrate, spun out, trick spin) and through the 12 pick animations, and no head, torso (tails, backpack), arm or leg may overlap a kart part by more than 2 cm (`CLEARANCE_TOLERANCE`). The measuring code is `kart/clearance.ts` (surface samples + signed distance) and `kart/clearanceCheck.ts` (poses and which contacts are allowed: the driver may sit in the hull and seat, the hands may hold the wheel). Kart builders label parts with `b.tag = 'hull' | 'seat' | 'column' | 'frame' | 'foam' | 'axle'` (only the test reads it).
 Changing a head, tail, cage or seat? Run `npx vitest run src/render/kart/clearance.test.ts`; the failure names the combo, pose, parts and depth. `CLR_OUT=report.txt CLR_STYLE=1` writes a report of all overlaps over 6 mm.
 Body-specific room is in `StyleLayout` (bodies.ts): `ceiling` (cage roof: pick hops stop below it, no somersault/stretch), `leanScale` and `twistScale` (less lean/torso twist where a cage or engine is close). The selection stage frames each model from its own measured head height and kart bounding sphere (`Entry.frame`).
+
+## Driver animation pass (clipping over time)
+
+`clearance.test.ts` checks held poses against the kart. `src/render/kart/motion.test.ts` plays every animation (steer, drift, boost, look back, trick, landing, spun out, cheer, sulk, throw, picks, podium winner) for all 12 x 4 combos and also measures the driver against themselves (arm / head, arm / torso, head / backpack), the hands against the wheel rim, and bodywork against tyres.
+* `motionScripts.ts`: one small script per animation. Add a new animation here and it is tested. `motionCheck.ts` + `solid.ts`: each rigid piece is turned into a depth grid once, so a check per frame is cheap.
+* `driverRig.ts` layers the moves (each fades 0..1) and aims the arms last, swinging around the shoulder. Drivers only spin above the seat and wheel; `ARM_RAISE` (drivers.ts) is how steeply a species can raise its arms beside its head. After a pick pose always use `rig.applyPick` (it re-aims the arms).
+* `rig.throwItem()` plays the throw. `KartView` calls it when a trailing or orbiting item disappears; an item used straight from the slot does not trigger it yet (the host would have to call it).
+* `bodyMotion.ts` holds the body up where a mudguard would touch a tyre (`GUARD_GAP` per kart).
+* Seat backs are two wings with a gap, so tails and Juno's backpack have room.
+* Allowed: 2.5 cm for anything visible; 3.5 to 6.5 cm for hips, feet and tails wedged in the seat or cockpit and forearms on a belly (`LIMITS` in the test). These hidden contacts still exist.
 
 ## Post-race flow, finish rule, points, crowns, podium, balance
 

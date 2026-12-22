@@ -22,9 +22,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { CHARACTERS, paletteFor } from '../../shared/characters';
 import { buildKartModel, type KartModel } from '../kartModel';
-import { DriverRig, type DriverInput } from '../kart/driverRig';
+import { DriverRig, IDLE_INPUT, type DriverInput } from '../kart/driverRig';
 import { BLINK, DriverFace, FOREVER } from '../kart/expression';
-import { applyPickPose } from '../kart/driverPose';
 import { NEUTRAL_PICK, PICK_DURATION, facesDue, pickPose, popIn, type PickPose } from '../kart/pickAnim';
 import {
   STEP_DEPTH,
@@ -90,9 +89,7 @@ function numeralTexture(place: Place): THREE.CanvasTexture {
   return t;
 }
 
-const baseInput = (): DriverInput => ({
-  steer: 0, bodyRoll: 0, accel: 0, speed01: 0, drift: 0, boosting: false, airborne: false, trick: -1, spun: false, celebrate: false, look: 0, lookSide: 1,
-});
+const baseInput = (): DriverInput => ({ ...IDLE_INPUT });
 
 /** Everything for one place: a step, the racer on it, and the animation state. */
 class Slot {
@@ -221,9 +218,9 @@ class Slot {
     const fi = this.model.faceInfluences;
     for (let i = 0; i < fi.length; i++) fi[i] = this.face.weights[i];
     if (pose.blink > fi[BLINK]) fi[BLINK] = pose.blink;
-    this.input.celebrate = pose.armsUp > 0.5 || (this.pickDone && this.racer.place === 1 && !reduced);
+    this.input.celebrate = this.pickDone && this.racer.place === 1 && !reduced;
     this.rig.update(dt, this.input);
-    applyPickPose(this.model, pose, Math.sin(this.idleT * 2.1) * 0.012, Math.sin(this.idleT * 1.3) * 0.025, 0);
+    this.rig.applyPick(pose, Math.sin(this.idleT * 2.1) * 0.012, Math.sin(this.idleT * 1.3) * 0.025, 0);
 
     // Pop-in of the whole kart.
     if (this.appear >= 0) this.appear += dt;

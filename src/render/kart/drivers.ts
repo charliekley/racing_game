@@ -162,16 +162,21 @@ function baseBody(p: Piece, o: { body: string; belly?: string; pants?: string; s
   p.e([0, 0.22, 0], [0.2 * w, 0.25, 0.19 * w], o.body);
   p.e([0, 0.1, 0.0], [0.22 * w * rd, 0.16, 0.2 * w * rd], o.body);
   if (o.belly) p.e([0, 0.2, 0.12 * w], [0.14 * w, 0.17, 0.105], o.belly);
-  // Legs: thighs forward, shoes at the pedals.
+  // Legs: knees bent, feet on the floor just ahead of them. They are part of the rigid torso, so stretched-out legs would
+  // sweep through the steering wheel and the engine whenever the driver hops or spins; bent ones stay under the body.
   const legColor = o.pants ?? o.body;
-  for (const sx of [1, -1]) {
-    const a: V3 = [0.1 * sx, 0.06, 0.04];
-    const k: V3 = [0.11 * sx, 0.1, 0.34];
-    p.b.part(sweep([a, [(a[0] + k[0]) / 2, 0.1, 0.19], k], 0.074, 14, 10), {}, legColor, SURF.fur);
-    p.e(k, 0.077, legColor, SURF.fur, [0, 0, 0], true);
-    p.e([0.11 * sx, 0.03, 0.44], [0.085, 0.06, 0.13], o.shoes, SURF.gloss, [0, 0, 0], true);
-    p.e([0.11 * sx, 0.075, 0.4], [0.065, 0.075, 0.08], legColor, SURF.fur, [0, 0, 0], true);
-  }
+  for (const sx of [1, -1]) addLeg(p, sx, 0.074, legColor, SURF.fur, o.shoes);
+}
+
+/** One bent leg with a shoe (`sx` = side, `r` = thickness). */
+function addLeg(p: Piece, sx: number, r: number, color: string, surf: Surf, shoe: string, kneePad = color): void {
+  const hip: V3 = [0.1 * sx, 0.06, 0.04];
+  const knee: V3 = [0.135 * sx, 0.155, 0.21];
+  const ankle: V3 = [0.125 * sx, 0.055, 0.285];
+  p.b.part(sweep([hip, [0.118 * sx, 0.125, 0.12], knee], r, 12, 10), {}, color, surf);
+  p.b.part(sweep([knee, [0.132 * sx, 0.11, 0.26], ankle], r * 0.92, 10, 10), {}, color, surf);
+  p.e(knee, r * 1.05, kneePad, surf, [0, 0, 0], true);
+  p.e([0.125 * sx, 0.03, 0.305], [0.082, 0.058, 0.105], shoe, SURF.gloss, [0, 0, 0], true);
 }
 
 /** Head ball (an ellipsoid) in head space. */
@@ -183,9 +188,9 @@ const SPECIES: Record<Species, SpeciesBuild> = {
     torso(p, c) {
       baseBody(p, { body: c.P, belly: c.L, shoes: c.S, w: 1.0 });
       // Tail feathers.
-      p.cone([0, 0.18, -0.15], 0.06, 0.22, c.D, [-1.9, 0, 0]);
-      p.cone([0.07, 0.2, -0.14], 0.05, 0.18, c.P, [-1.9, 0.0, -0.5]);
-      p.cone([-0.07, 0.2, -0.14], 0.05, 0.18, c.P, [-1.9, 0.0, 0.5]);
+      p.cone([0, 0.18, -0.15], 0.06, 0.22, c.D, [-1.6, 0, 0]);
+      p.cone([0.07, 0.2, -0.14], 0.05, 0.18, c.P, [-1.6, 0.0, -0.5]);
+      p.cone([-0.07, 0.2, -0.14], 0.05, 0.18, c.P, [-1.6, 0.0, 0.5]);
     },
     head(p, c) {
       p.e(HEAD_C, [0.31, 0.28, 0.28], c.P);
@@ -211,9 +216,9 @@ const SPECIES: Record<Species, SpeciesBuild> = {
     torso(p, c) {
       baseBody(p, { body: c.P, belly: c.L, shoes: c.S });
       // Curled tail rising behind the seat with a pink tip.
-      p.b.part(sweep([[0, 0.1, -0.17], [0, 0.07, -0.38], [0, 0.22, -0.5], [0.02, 0.45, -0.44]], (t) => 0.05 - 0.018 * t, 16, 8), {}, c.P, SURF.fur);
-      p.e([0.02, 0.46, -0.43], 0.045, c.S, SURF.fur);
-      p.e([0.01, 0.3, -0.49], [0.052, 0.03, 0.052], '#b8a99a', SURF.fur);
+      p.b.part(sweep([[0, 0.14, -0.15], [0, 0.16, -0.35], [0, 0.27, -0.47], [0.02, 0.47, -0.42]], (t) => 0.05 - 0.018 * t, 16, 8), {}, c.P, SURF.fur);
+      p.e([0.02, 0.48, -0.41], 0.045, c.S, SURF.fur);
+      p.e([0.01, 0.33, -0.462], [0.052, 0.03, 0.052], '#b8a99a', SURF.fur);
     },
     head(p, c) {
       p.e(HEAD_C, [0.32, 0.26, 0.26], c.P);
@@ -275,9 +280,10 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       p.e([0.0, 0.28, 0.2], 0.012, '#ffd84a', SURF.glow, [0, 0, 0], true);
       p.e([0.04, 0.28, 0.197], 0.012, '#6fe0ff', SURF.glow, [0, 0, 0], true);
       p.b.part(lathe([[0.215, 0.0], [0.225, 0.02], [0.225, 0.06], [0.215, 0.08]], 20), { p: [0, 0.12, 0] }, c.S, SURF.gloss);
-      p.rbox([0, 0.28, -0.25], [0.3, 0.38, 0.17], 0.07, shade(c.P, 0.82), SURF.plastic);
-      p.rbox([0, 0.28, -0.335], [0.2, 0.3, 0.03], 0.012, c.S, SURF.gloss);
-      p.e([0.0, 0.52, -0.25], [0.04, 0.05, 0.04], '#ff5a4a', SURF.glow, [0, 0, 0], true);
+      // (Kept low, its lamp on the back plate: the big helmet turns right above it.)
+      p.rbox([0, 0.21, -0.25], [0.26, 0.29, 0.17], 0.07, shade(c.P, 0.82), SURF.plastic);
+      p.rbox([0, 0.21, -0.335], [0.18, 0.21, 0.03], 0.012, c.S, SURF.gloss);
+      p.e([0.0, 0.265, -0.345], [0.04, 0.035, 0.03], '#ff5a4a', SURF.glow, [0, 0, 0], true);
     },
     head(p, c) {
       // Big glossy helmet, dark visor with a bright rim, ear modules and an antenna.
@@ -339,12 +345,8 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       p.rbox([0, 0.28, 0.16], [0.2, 0.2, 0.05], 0.04, c.S, SURF.gloss, [-0.15, 0, 0]);
       p.e([0, 0.28, 0.19], [0.06, 0.06, 0.025], '#fffbd6', SURF.glow, [0, 0, 0], true);
       p.rbox([0, 0.34, -0.2], [0.26, 0.3, 0.12], 0.04, shade(metal, 0.7), SURF.metal);
-      // Legs: plain capsules + boots.
-      for (const sx of [1, -1]) {
-        p.b.part(sweep([[0.1 * sx, 0.06, 0.04], [0.105 * sx, 0.1, 0.19], [0.11 * sx, 0.1, 0.34]], 0.07, 10, 8), {}, shade(metal, 0.85), SURF.metal);
-        p.e([0.11 * sx, 0.035, 0.44], [0.085, 0.06, 0.13], c.S, SURF.gloss, [0, 0, 0], true);
-        p.e([0.11 * sx, 0.1, 0.35], 0.08, '#33363d', SURF.metal, [0, 0, 0], true);
-      }
+      // Legs: plain capsules + boots, dark knee joints.
+      for (const sx of [1, -1]) addLeg(p, sx, 0.07, shade(metal, 0.85), SURF.metal, c.S, '#33363d');
     },
     head(p, c) {
       p.b.part(roundBox(0.52, 0.4, 0.44, 0.13), { p: [0, 0.27, 0.0] }, c.P, SURF.metal);
@@ -374,8 +376,8 @@ const SPECIES: Record<Species, SpeciesBuild> = {
       baseBody(p, { body: c.P, belly: c.S, shoes: '#4a3026', w: 0.95 });
       // Big bushy tail with a cream tip. It rises behind the seat (and stays within 0.52 of the hip) so it
       // never pokes into an engine, a wing or a tail fin (see the clearance test).
-      p.b.part(sweep([[0, 0.12, -0.15], [0, 0.1, -0.3], [0, 0.24, -0.43], [0.02, 0.42, -0.46]], (t) => 0.06 + 0.07 * Math.sin(Math.PI * Math.min(1, t * 1.1)) , 22, 12), {}, c.P, SURF.fur);
-      p.e([0.025, 0.47, -0.47], [0.08, 0.1, 0.08], c.S, SURF.fur, [0.3, 0, 0]);
+      p.b.part(sweep([[0, 0.15, -0.13], [0, 0.19, -0.29], [0, 0.31, -0.4], [0.02, 0.45, -0.43]], (t) => 0.05 + 0.07 * Math.sin(Math.PI * Math.min(1, t * 1.1)) , 22, 12), {}, c.P, SURF.fur);
+      p.e([0.025, 0.5, -0.44], [0.08, 0.1, 0.08], c.S, SURF.fur, [0.3, 0, 0]);
     },
     head(p, c) {
       p.e(HEAD_C, [0.31, 0.25, 0.25], c.P);
@@ -429,11 +431,11 @@ const SPECIES: Record<Species, SpeciesBuild> = {
     torso(p, c) {
       baseBody(p, { body: c.P, belly: c.S, shoes: c.D, w: 1.04 });
       // Thick tail (short, curling up so it clears engines, wings and fins) and row of rounded back spikes.
-      p.b.part(sweep([[0, 0.1, -0.12], [0, 0.06, -0.3], [0, 0.12, -0.42], [0, 0.27, -0.5]], (t) => 0.1 * (1 - 0.8 * t) + 0.015, 22, 10), {}, c.P, SURF.fur);
+      p.b.part(sweep([[0, 0.13, -0.1], [0, 0.16, -0.27], [0, 0.25, -0.38], [0, 0.4, -0.45]], (t) => 0.09 * (1 - 0.8 * t) + 0.015, 22, 10), {}, c.P, SURF.fur);
       p.cone([0, 0.42, -0.15], 0.055, 0.13, c.S, [-0.75, 0, 0]);
       p.cone([0, 0.32, -0.2], 0.06, 0.14, c.S, [-1.0, 0, 0]);
-      p.cone([0, 0.2, -0.22], 0.062, 0.14, c.S, [-1.35, 0, 0]);
-      p.cone([0, 0.1, -0.34], 0.05, 0.11, c.S, [-1.6, 0, 0]);
+      p.cone([0, 0.23, -0.3], 0.05, 0.1, c.S, [-0.75, 0, 0]);
+      p.cone([0, 0.33, -0.39], 0.036, 0.08, c.S, [-0.5, 0, 0]);
     },
     head(p, c) {
       p.e(HEAD_C, [0.28, 0.25, 0.27], c.P);
@@ -461,7 +463,7 @@ const SPECIES: Record<Species, SpeciesBuild> = {
     torso(p, c) {
       baseBody(p, { body: c.P, belly: PENGUIN_WHITE, shoes: c.S, w: 1.0 });
       // Short pointed tail wedge behind the seat.
-      p.cone([0, 0.12, -0.17], 0.07, 0.17, c.P, [-1.75, 0, 0]);
+      p.cone([0, 0.2, -0.17], 0.07, 0.16, c.P, [-1.3, 0, 0]);
     },
     head(p, c) {
       p.e(HEAD_C, [0.3, 0.27, 0.27], c.P);
@@ -667,6 +669,17 @@ function signature(p: Piece, species: Species): void {
 
 export const HEAD_SCALE: Record<Species, number> = {
   chick: 1.42, cat: 1.4, frog: 1.32, astronaut: 1.2, robot: 1.24, fox: 1.4, bear: 1.34, dino: 1.34, penguin: 1.4, owl: 1.3, rhino: 1.28, elephant: 1.2,
+};
+
+/**
+ * Where each species can throw its arms without sticking them into its own head: how high above the shoulder line the raised
+ * arm points, and how far to the front (degrees). Wide heads (bear, headsets and all) need a flatter "V"; the elephant
+ * raises hers in front of her ears. Measured with the clipping test (motionCheck.ts); change a head, check these.
+ */
+export const ARM_RAISE: Record<Species, { up: number; front: number }> = {
+  chick: { up: 35, front: 20 }, cat: { up: 38, front: 15 }, frog: { up: 30, front: 20 }, astronaut: { up: 33, front: 15 },
+  robot: { up: 45, front: 10 }, fox: { up: 33, front: 20 }, bear: { up: 28, front: 20 }, dino: { up: 50, front: 15 },
+  penguin: { up: 40, front: 20 }, owl: { up: 35, front: 20 }, rhino: { up: 30, front: 25 }, elephant: { up: 33, front: 48 },
 };
 
 /**
