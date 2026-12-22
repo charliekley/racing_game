@@ -52,6 +52,7 @@ export default defineConfig(({ command }) => ({
     __DEV_LAN_HOSTS__: JSON.stringify(command === 'serve' ? lanAddresses() : []),
   },
   server: {
+    watch: { ignored: ['**/.claude/**'] }, // other checkouts of this repo live there; their edits must not reload our pages
     host: true, // listen on all interfaces so phones on the Wi-Fi can connect
     port: 5173,
     strictPort: true,

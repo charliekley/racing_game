@@ -210,7 +210,7 @@ the orange arrow pads for a boost and take the yellow ramp for some air.
 
 ### Race modes
 
-The first player's phone (P1, or the next player if P1 leaves) gets a **forced pop-up** when it joins and every time the game returns to the menu: pick the mode, then the track (Grand Prix needs none). It has no close button; it goes away when the choice is made, when the TV (mouse) picks a mode or track instead, or when someone else becomes the menu owner (who then gets it). Other phones say "<name> is choosing...", and phones' READY does not start the race meanwhile (clicking the TV still can). In Loser picks the last-place player gets the same pop-up for the track. Track cards are small pictures of the real 3D course (`src/render/trackShot.ts`, rendered one at a time in the background and cached, about 4-6 KB each); the TV lobby shows the same picture.
+The first player's phone (P1, or the next player if P1 leaves) gets a **forced pop-up** when it joins and every time the game returns to the menu: pick the mode, then the track (in a Grand Prix: the cup). It has no close button; it goes away when the choice is made, when the TV (mouse) picks a mode or track instead, or when someone else becomes the menu owner (who then gets it). Other phones say "<name> is choosing...", and phones' READY does not start the race meanwhile (clicking the TV still can). In Loser picks the last-place player gets the same pop-up for the track. Track cards are small pictures of the real 3D course (`src/render/trackShot.ts`, rendered one at a time in the background and cached, about 4-6 KB each); the TV lobby shows the same picture.
 
 **Finishing a race**: the race ends as soon as every **person** has finished: bots still racing get an estimated time (their distance left at their own average pace), so nobody waits for them. Without people (bot-only tests) everyone keeps racing until the second-to-last kart crosses the line; the last kart is then placed last automatically (DNF). Safety net: if nobody finishes for 45 s (`STRAGGLER_TIMEOUT_SECONDS` in `src/sim/race.ts`), the karts still racing are placed by distance.
 
@@ -220,8 +220,9 @@ The first player's phone (P1, or the next player if P1 leaves) gets a **forced p
 
 **After a race** (`src/host/postRace.ts` describes it; clocks in `src/host/postRaceFlow.ts`): the scoreboard flips in (last place first, points count up).
 * **Single race**: the top three stand on a 3D podium and are revealed 3rd, 2nd, 1st with their pick animation. Then everybody goes **back to the lobby**: P1's phone gets the mode / track pop-up again, everybody keeps their driver and kart but is **not ready**: each phone offers **READY** or **CHANGE CHARACTER**, and the TV shows NOT READY until they tap READY. (Same after a Grand Prix or Loser-picks series ends.)
-* **Grand Prix**: all tracks in order; results + standings, then the next race starts by itself after 10 s (no ready step). After the last race: the final standings next to the 3D podium, then back to the menu.
+* **Grand Prix**: a cup of four tracks (Classic, Wild, Neon, or Random; or all tracks), see `src/shared/cups.ts`; results + standings, then the next race starts by itself after 10 s (no ready step). After the last race: the final standings next to the 3D podium, then back to the menu.
 * **Loser picks**: after each race the last-place *human* picks the next track on their phone while the others choose READY / CHANGE CHARACTER; the race starts when the track is picked and everyone is ready. P1 taps STOP for the final podium.
+* **Sip Kart** (a switch next to the modes, works with any of them): people can find a **Cheers** in the item boxes, at most once every 30 s. Using it makes everybody else take a sip of whatever they are drinking: for 5 s their karts slow down and steer themselves.
 * **Knockout** (not offered any more; the dev address `?mode=knockout` still starts it): one longer race (5 laps on these tracks). When the first kart finishes lap 2, 3, ... the kart in last place is knocked out: the carrier drone lifts it away and its view greys out with its final place. With 8 or 12 racers several karts go out per lap (2 / 3, so the race stays at 5 / 6 laps; `knockoutsPerLap` in `src/sim/knockout.ts`). The last kart standing wins; places follow the reverse knockout order and the results list the lap each kart went out on. No points. Rules are pure logic in `src/sim/knockout.ts` (decided from race state, so the sim stays deterministic). 
 ### The lobby on the laptop / TV
 
@@ -419,7 +420,7 @@ rocks, houses and the distant mountains (see `biomeFor` in
    pass the missed part.
 6. With phones: everyone joins and readies, then all karts line up. Phones show
    position and lap, and Android buzzes on walls, boosts, laps and finish.
-7. After 3 laps (or 20 s after the winner), the results screen lists places,
+7. After 3 laps (a phone that drops out hands its kart to an autopilot until it is back; the race ends when every person has finished; bots still driving get an estimated time), the results screen lists places,
    times and best laps. Everyone taps **RACE AGAIN** on their phone (or press
    Enter) to restart. **Esc** goes back to the lobby.
 
