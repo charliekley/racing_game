@@ -16,6 +16,10 @@ import { BotPack, DEFAULT_DIFFICULTY, type Difficulty } from '../sim/bots';
 import { ITEMS, KART, SIM_DT } from '../sim/config';
 import { ITEM_IDS, type ItemId } from '../sim/items/types';
 import { FixedStepLoop } from '../sim/loop';
+import { GhostRecorder } from '../shared/ghost';
+import { GhostKart } from '../render/ghostKart';
+import type { TimeTrials, TrialTrack } from './timeTrials';
+import { buildTimesBoard, type TimesBoard } from './timesBoard';
 import { knockoutLaps } from '../sim/knockout';
 import { Track } from '../sim/track';
 import { World, type WorldEvent } from '../sim/world';
@@ -128,7 +132,7 @@ export type GamePlayers = Pick<
 
 /** HOST: somebody who follows the race from outside. Game tells it what happens; it never changes anything. */
 export interface RaceTap {
-  raceStarted(world: World, info: { track: string; laps: number; knockout: boolean; mirror: boolean; racers: { slot: number; name: string; color: number; bot: boolean; loadout: Loadout; wins: number }[] }): void;
+  raceStarted(world: World, info: { track: string; laps: number; knockout: boolean; mirror: boolean; timeTrial: boolean; racers: { slot: number; name: string; color: number; bot: boolean; loadout: Loadout; wins: number }[] }): void;
   /** The events of simulation step number `tick`. */
   events(tick: number, events: readonly WorldEvent[]): void;
   /** Once per rendered frame. `rate` = speed of the simulation (1 normal, 0 standing still). */
@@ -237,6 +241,13 @@ export class Game {
   // --- Knockout mode (see sim/knockout.ts) ---
   /** Set by main.ts before `start`: play a Knockout race (more laps, the last kart is out after every lap). */
   knockout = false;
+  // --- Time trial (see timeTrials.ts) ---
+  timeTrial = false;
+  /** The saved times and ghosts (null on a remote screen, which only watches). */
+  trials: TimeTrials | null = null;
+  private ghost: GhostKart | null = null;
+  /** The runs being recorded, by slot. */
+  private readonly recorders = new Map<number, GhostRecorder>();
   /** AUDIO: set by main.ts; null = silent (every use below is optional-chained). */
   audio: AudioEngine | null = null;
   /** Host: the remote screens' sender (set by main.ts). */
@@ -318,6 +329,7 @@ export class Game {
     this.loop = new FixedStepLoop(() => {
       const events = [...this.world.tick((slot) => this.inputFor(slot)), ...this.bots.drainEvents()];
       this.tap?.events(this.loop.tick + 1, events); // (the loop counts this step after we return)
+      this.recordRuns();
       this.handleEvents(events);
     }, SIM_DT);
     // Knockout: a player who leaves is out of the race right away.
@@ -510,7 +522,7 @@ export class Game {
     // RACERS: bots without a screen fill the grid up to the chosen count (people and lobby bots keep slots 0..3, these use 4..11).
     const feed = this.feed;
     const people = feed ? feed.slots.filter((s) => !isFillBot(s)) : slots;
-    const fill = feed ? feed.slots.filter(isFillBot) : fillBotSlots(slots.length, this.racers);
+    const fill = feed ? feed.slots.filter(isFillBot) : this.timeTrial ? [] : fillBotSlots(slots.length, this.racers);
     const racing = [...people, ...fill];
     this.fillColors = fillBotColors(
       people.map((s) => colorHex(this.players.slots.slots[s]?.color ?? s)),
@@ -524,12 +536,12 @@ export class Game {
     // Knockout: more laps, and the sim runs the elimination rules (sim/knockout.ts).
     const laps = feed ? feed.laps : this.knockout ? knockoutLaps(this.track.def.laps, this.track.length, racing.length) : this.track.def.laps;
     // `humans`: the race ends as soon as every person has finished (the bots get estimated times; nobody waits for them).
-    this.world.startRace(racing, laps, loadouts, { knockout: this.knockout, humans: racing.filter((s) => !this.isBot(s)) });
+    this.world.startRace(racing, laps, loadouts, { knockout: this.knockout, timeTrial: this.timeTrial, humans: racing.filter((s) => !this.isBot(s)) });
     feed?.prepare(this.world);
     this.introShown = false;
     // Each fill-in bot drives at its roster tier (strong ... weak around the chosen difficulty).
     this.bots = new BotPack(this.botDifficulty, (slot) => !this.isBot(slot), new Map([...this.botRoster].map(([slot, e]) => [slot, e.rating])));
-    if (this.sipKart) this.world.items!.cheersFor = new Set(racing.filter((s) => !this.isBot(s)));
+    if (this.sipKart && !this.timeTrial) this.world.items!.cheersFor = new Set(racing.filter((s) => !this.isBot(s)));
     this.phoneGone.clear();
     this.helped.clear();
     this.photoFinish = false;
@@ -573,6 +585,11 @@ export class Game {
       return { slot, kart: new KartView(this.scene, color, loadouts.get(slot)), chase, hud, rect: layout.views[i] };
     });
     this.botKarts = racing.filter((slot) => !slots.includes(slot)).map((slot) => ({ slot, kart: new KartView(this.scene, slotColor(slot, undefined, this.fillColors), loadouts.get(slot)) }));
+    if (this.timeTrial) for (const v of this.views) v.hud.hidePosition();
+    this.recorders.clear();
+    if (this.timeTrial && !feed) for (const slot of racing) this.recorders.set(slot, new GhostRecorder());
+    this.loadGhost();
+    if (this.timeTrial && !feed) void this.trials?.refresh(this.trialTrack()); // (a friend may have been faster meanwhile; arrives during the flyover)
     this.pipeline.setMirror(this.mirror);
     this.minimap.setMirror(this.pipeline.mirrored);
     this.minimap.place(feed ? FEED_MINIMAP : layout.minimap);
@@ -596,6 +613,7 @@ export class Game {
       laps,
       knockout: this.knockout,
       mirror: this.mirror,
+      timeTrial: this.timeTrial,
       racers: racing.map((slot) => ({
         slot,
         name: this.players.slots.slots[slot]?.name ?? this.botRoster.get(slot)?.name ?? `P${slot + 1}`,
@@ -617,6 +635,43 @@ export class Game {
     // AUDIO: this track's tune (normal tempo), engines are created on the first frame.
     this.audio?.setFinalLap(false);
     this.audio?.playMusic(musicForTrack(this.track.def.name, TRACKS.indexOf(this.track.def)));
+  }
+
+  private trialTrack(): TrialTrack {
+    return { name: this.track.def.name, laps: this.track.def.laps, length: this.track.length, mirror: this.mirror };
+  }
+
+  /** Time trial: put the fastest known run on the track. Also called when it arrives from the internet; once the race runs it is too late. */
+  loadGhost(): void {
+    const race = this.world.race;
+    if (this.ghost && race && race.phase !== 'countdown') return;
+    this.ghost?.dispose();
+    const g = this.timeTrial && !this.feed ? this.trials?.ghost(this.trialTrack()) : null;
+    this.ghost = g ? new GhostKart(this.scene, g) : null;
+    if (this.introTitle) this.introSubtitle();
+  }
+
+  /** Time trial: write down where everybody is (called after every simulation step). */
+  private recordRuns(): void {
+    const race = this.world.race;
+    if (this.recorders.size === 0 || race?.phase !== 'racing') return;
+    for (const [slot, rec] of this.recorders) {
+      const k = this.world.karts.get(slot);
+      if (!k || race.racers.get(slot)?.finished) continue;
+      rec.add(race.time, {
+        x: k.pos.x, y: k.pos.y, z: k.pos.z, heading: k.heading, steer: k.steer,
+        driftDir: k.driftDir as -1 | 0 | 1, driftTier: k.driftTier as 0 | 1 | 2, boosting: k.boostTime > 0, grounded: k.grounded,
+      });
+    }
+  }
+
+  /** Time trial: "-0.42" = this much faster than the ghost at the end of lap `lap` (1-based); '' without a ghost. */
+  private splitText(lap: number): string {
+    const theirs = this.ghost?.ghost.laps[lap - 1];
+    const now = this.world.race?.time;
+    if (theirs === undefined || now === undefined) return '';
+    const d = now - theirs;
+    return `${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(2)}`;
   }
 
   /** Computer driver? Lobby bots (B) and the RACERS fill-in bots (slot 4 and up). */
@@ -745,6 +800,7 @@ export class Game {
       b.kart.update(this.world.prevKarts.get(b.slot)!, k, alpha, sdt, this.track);
       this.fx.kartTick(b.slot, b.kart, k, sdt);
     }
+    this.ghost?.update(Math.max(0, race.time - (1 - alpha) * SIM_DT), sdt, this.track, this.views.map((v) => v.kart.pose));
     this.updateWrongWay(sdt);
     cx /= Math.max(1, this.views.length);
     cz /= Math.max(1, this.views.length);
@@ -898,6 +954,7 @@ export class Game {
         const p = this.players.slots.slots[slot];
         dots.push({ x: kv.pose.x, z: kv.pose.z, color: slotColor(slot, p?.color, this.fillColors), label: this.isBot(slot) ? '' : `P${slot + 1}` });
       }
+      if (this.ghost) dots.push({ x: this.ghost.view.pose.x, z: this.ghost.view.pose.z, color: '#8f97a8', label: '' });
       this.minimap.draw(dots);
     }
 
@@ -1000,10 +1057,15 @@ export class Game {
     t.className = 'intro-title';
     t.textContent = this.track.def.name.toUpperCase(); // textContent: never treat strings as HTML
     const sub = document.createElement('small');
-    sub.textContent = `${this.world.race?.totalLaps ?? this.track.def.laps} laps${this.knockout ? ' · knockout' : ''}${this.feed ? '' : ' · Space to skip'}`;
     t.appendChild(sub);
     this.hudLayer.appendChild(t);
     this.introTitle = t;
+    this.introSubtitle();
+  }
+
+  private introSubtitle(): void {
+    const g = this.ghost?.ghost;
+    this.introTitle!.querySelector('small')!.textContent = `${this.world.race?.totalLaps ?? this.track.def.laps} laps${this.knockout ? ' · knockout' : ''}${g ? ` · Ghost: ${g.name} ${formatTime(g.time)}` : ''}${this.feed ? '' : ' · Space to skip'}`;
   }
 
   /** Stop the flyover (it ended, or was skipped) so the countdown can begin. */
@@ -1296,14 +1358,14 @@ export class Game {
           this.haptic(e.slot, HAPTICS.lap);
           // Only the final lap gets a banner; the lap counter covers the rest.
           if (e.lap + 1 === this.world.race?.totalLaps) {
-            this.viewOf(e.slot)?.hud.showBanner('FINAL LAP!', 1.9, this.elapsed);
+            this.viewOf(e.slot)?.hud.showBanner(`FINAL LAP! ${this.splitText(e.lap)}`, 1.9, this.elapsed);
             if (this.isOurs(e.slot)) this.audio?.setFinalLap(true); // AUDIO: music 15% faster
-          }
+          } else if (this.ghost && e.lap < this.world.race!.totalLaps) this.viewOf(e.slot)?.hud.showBanner(this.splitText(e.lap), 1.9, this.elapsed);
           break;
         }
         case 'finish':
           this.haptic(e.slot, HAPTICS.finish);
-          this.viewOf(e.slot)?.hud.toast(`FINISH! ${e.place}${ordinalSuffix(e.place)}`, 30, this.elapsed, 'finish');
+          this.viewOf(e.slot)?.hud.toast(this.timeTrial ? `${formatTime(e.time)} ${this.splitText(this.world.race!.totalLaps)}` : `FINISH! ${e.place}${ordinalSuffix(e.place)}`, 30, this.elapsed, 'finish');
           break;
         case 'done':
           this.doneAt = this.elapsed;
@@ -1423,7 +1485,7 @@ export class Game {
   /** Check the people's times against the track records and mark new ones in the table. */
   private enterRecords(rows: ResultRow[]): void {
     const race = this.world.race!;
-    if (!this.records || this.devItem !== null) return;
+    if (!this.records || this.timeTrial || this.devItem !== null) return; // (a time trial has its own list)
     const people = rows.filter((r) => this.players.slots.slots[r.slot!]?.owner.kind === 'phone' && !this.helped.has(r.slot!));
     const { name, laps } = this.track.def;
     const fresh = this.records.submit({ name: this.mirror ? `${name} (mirror)` : name, laps, length: this.track.length }, people.map((row) => {
@@ -1434,11 +1496,39 @@ export class Game {
     if (fresh.race !== null) people[fresh.race].raceRecord = true;
   }
 
+  /** Time trial: enter the finished runs (people only, no practice items, no autopilot) and build the list of times. */
+  private enterTrial(rows: ResultRow[]): HTMLElement {
+    const race = this.world.race!;
+    const track = this.trialTrack();
+    const counted = this.devItem === null ? rows.filter((r) => r.finished && !this.isBot(r.slot!) && !this.helped.has(r.slot!)) : [];
+    const runs = counted.map((row) => {
+      const r = race.racers.get(row.slot!)!;
+      let clock = 0;
+      return {
+        name: row.name, time: r.finishTime!, loadout: sanitizeLoadout(this.players.slots.slots[row.slot!]?.loadout),
+        laps: r.lapTimes.map((t) => (clock += t)), data: this.recorders.get(row.slot!)?.pack() ?? null,
+      };
+    });
+    this.trials!.submit(track, runs).forEach((res, i) => (counted[i].raceRecord = res.first || undefined));
+    this.trialBoard = buildTimesBoard(rows.map((r) => r.name));
+    this.trialBoard.show(this.trials!.board(track));
+    void this.trials!.refresh(track);
+    return this.trialBoard.root;
+  }
+  private trialBoard: TimesBoard | null = null;
+
+  /** Times arrived from the internet: a list on screen and a race about to start take them over. */
+  trialsChanged(): void {
+    if (!this.timeTrial) return;
+    if (this.resultsShown) this.trialBoard?.show(this.trials!.board(this.trialTrack()));
+    else this.loadGhost();
+  }
+
   private showResults(): void {
     const race = this.world.race!;
     // Whoever finished 1st gets a crown (every race, every mode, fill-in bots too). Counted BEFORE the table is built, so it shows the new total.
     const winner = race.standings()[0];
-    if (winner !== undefined) this.players.recordWin(winner);
+    if (winner !== undefined && !this.timeTrial) this.players.recordWin(winner);
     const rows = race.standings().map((slot) => {
       const r = race.racers.get(slot)!;
       const p = this.players.slots.slots[slot];
@@ -1463,6 +1553,7 @@ export class Game {
     const fastest = Math.min(...rows.map((r) => r.best));
     if (Number.isFinite(fastest)) rows.find((r) => r.best === fastest)!.row.fastest = true;
     this.enterRecords(rows.map((r) => r.row));
+    const board = this.timeTrial && this.trials ? this.enterTrial(rows.map((r) => r.row)) : undefined;
     // Series hook: places are taken from the ranking order (always unique, even for DNFs).
     const placings: Placing[] = race.standings().map((slot, i) => ({ slot, place: i + 1, human: !this.isBot(slot) }));
     const extras = this.callbacks.onRaceResults?.(placings, this.fillColors, this.botRoster);
@@ -1473,7 +1564,8 @@ export class Game {
       this.track.def.name,
       { raceAgain: () => this.callbacks.onRaceAgain?.(), changeTrack: () => this.callbacks.onChangeTrack?.() },
       extras,
-      this.knockout ? 'KNOCKOUT' : undefined,
+      this.knockout ? 'KNOCKOUT' : this.timeTrial ? 'Time trial' : undefined,
+      board,
     );
     this.results.classList.remove('hidden');
   }

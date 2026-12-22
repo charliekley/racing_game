@@ -20,7 +20,7 @@ describe('mode / track validation', () => {
     expect(sanitizeMode('gp')).toBe('gp');
     expect(sanitizeMode('knockout')).toBeNull(); // not offered any more: stored / sent values fall back to the default
     expect(sanitizeMode('Knockout')).toBeNull();
-    expect(SERIES_MODES).toEqual(['single', 'gp', 'loser', 'vote']);
+    expect(SERIES_MODES).toEqual(['single', 'gp', 'loser', 'vote', 'time']);
     expect(sanitizeMode('loser')).toBe('loser');
     expect(sanitizeMode('GP')).toBeNull();
     expect(sanitizeMode(1)).toBeNull();

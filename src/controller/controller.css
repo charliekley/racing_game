@@ -419,7 +419,9 @@ body.playing.need-rotate .rotate { display: flex; }
 .menu-stop { background: var(--bad); color: #fff; align-self: center; }
 .menu-body { flex: 1; display: flex; gap: 2.5cqw; min-height: 0; }
 .menu-modes { display: flex; flex-direction: column; gap: 6px; width: 30%; }
-.overlay.menu.forced .menu-modes { width: 100%; }
+.overlay.menu.forced .menu-modes { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 8px; }
+.overlay.menu.forced .menu-rules { grid-column: 1 / -1; }
+.overlay.menu.forced .menu-mode:nth-child(5) { grid-column: 1 / -1; }
 .menu-mode, .menu-sip { flex: 1; min-height: 0; border: 0; border-radius: 12px; background: var(--panel); color: var(--text); display: flex; flex-direction: column; justify-content: center; padding: 4px 16px; text-align: left; }
 .menu-mode b, .menu-sip b { font-size: clamp(15px, 5.4cqh, 21px); font-weight: 800; letter-spacing: -0.01em; }
 .menu-mode small, .menu-sip small { color: var(--muted); font-size: clamp(11px, 3.6cqh, 14px); line-height: 1.2; }

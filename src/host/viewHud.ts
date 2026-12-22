@@ -250,6 +250,11 @@ export class ViewHud {
     this.ink.show(seconds);
   }
 
+  /** Time trial: no position (there is nobody to be ahead of). */
+  hidePosition(): void {
+    this.posBox.hidden = true;
+  }
+
   /** Show or hide the WRONG WAY sign (a U-turn arrow); the host decides when (see wrongWay.ts). */
   setWrongWay(on: boolean): void {
     this.wrongWayEl.classList.toggle('on', on);

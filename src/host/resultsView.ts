@@ -73,6 +73,8 @@ export function buildResults(
   extras?: ResultsExtras,
   /** Small title above "Results" for a plain race (e.g. "KNOCKOUT"); default "RACE COMPLETE". */
   flag?: string,
+  /** Time trial: the list of fastest times, shown under the table. */
+  board?: HTMLElement,
 ): void {
   const box = document.createElement('div');
   box.className = 'results-box';
@@ -163,6 +165,8 @@ export function buildResults(
     });
     box.appendChild(st);
   }
+
+  if (board) box.appendChild(board);
 
   const actionsEl = document.createElement('div');
   actionsEl.className = 'res-actions';

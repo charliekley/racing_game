@@ -20,7 +20,7 @@ function pair(trackIndex: number) {
   const far = new World(track, track);
   far.startRace(SLOTS, 2);
   const setup: RaceSetup = {
-    id: 9, track: track.def.name, laps: 2, knockout: false, mirror: false,
+    id: 9, track: track.def.name, laps: 2, knockout: false, mirror: false, timeTrial: false,
     racers: SLOTS.map((slot) => ({ slot, name: `R${slot}`, color: 0, bot: slot > 3, loadout: { character: 0, kart: 0 }, wins: 0 })),
   };
   const remote = new RemoteRace(setup, new PlayerSlots());

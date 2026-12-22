@@ -109,14 +109,14 @@ export interface LobbyPlayerInfo {
 
 // --- Race modes (see src/host/series.ts) ---------------------------------------
 
-export type SeriesMode = 'single' | 'gp' | 'loser' | 'vote' | 'knockout';
+export type SeriesMode = 'single' | 'gp' | 'loser' | 'vote' | 'time' | 'knockout';
 /** Modes that go on race after race until the menu owner presses Stop. */
 export const isOpenEnded = (m: SeriesMode): boolean => m === 'loser' || m === 'vote';
 /**
  * The modes players can choose (TV chips, the phone's mode menu, saved settings). Knockout is not offered any more:
  * its rules still exist in src/sim/knockout.ts and the dev URL ?mode=knockout can start it (see main.ts).
  */
-export const SERIES_MODES: readonly SeriesMode[] = ['single', 'gp', 'loser', 'vote'];
+export const SERIES_MODES: readonly SeriesMode[] = ['single', 'gp', 'loser', 'vote', 'time'];
 
 /** Phone input is untrusted: only the words in SERIES_MODES are modes (so an old saved 'knockout' falls back to the default). */
 export function sanitizeMode(x: unknown): SeriesMode | null {

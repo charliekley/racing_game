@@ -133,12 +133,17 @@ export class World {
     this.prevKarts.clear();
     this.respawnTargets.clear();
     this.lifts.clear();
-    slots.forEach((slot, i) => this.addKart(slot, this.track!.gridSpot(i)));
+    const spots = slots.map((_, i) => (options.timeTrial ? this.track!.trialSpot(i, slots.length) : this.track!.gridSpot(i)));
+    slots.forEach((slot, i) => this.addKart(slot, spots[i]));
     this.race = new Race({ length: this.track.length, checkpoints: this.track.checkpoints }, laps, slots, options);
     this.hazards = this.track.def.hazards?.length ? new HazardSystem(this.track) : null;
     this.bouncers = this.track.def.caps?.length ? new Bouncers(this.track) : null;
-    this.slip = new SlipstreamSystem();
+    this.slip = options.timeTrial ? null : new SlipstreamSystem();
     this.items = new ItemSystem(this.track, seededRng(this.seed), slots);
+    if (options.timeTrial) {
+      this.items.boxes.length = 0;
+      for (const st of this.items.states.values()) st.held = { id: 'dash', count: 3 };
+    }
     this.items.configOf = (slot) => this.configOf(slot);
     // Solid scenery: same plan the renderer draws from, so what you see is what you hit.
     const plan = planScenery(this.track);
@@ -214,7 +219,7 @@ export class World {
         }
       }
     }
-    if (!frozen) {
+    if (!frozen && !this.race?.timeTrial) {
       // Karts being carried back or flying through a cannon don't bump into anything.
       // Rockets are not bumped either (they knock others aside: see ItemSystem.rocketCollisions), and a full-size
       // kart drives over a shrunk one instead of bouncing off it.

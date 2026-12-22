@@ -121,6 +121,7 @@ function showRace() {
   game.feed = race;
   game.knockout = race.setup.knockout;
   game.mirror = race.setup.mirror;
+  game.timeTrial = race.setup.timeTrial;
   game.setTrack(def);
   game.start(views);
   shown = key;

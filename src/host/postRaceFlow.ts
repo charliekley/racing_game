@@ -6,7 +6,7 @@
  *   'auto'   Grand Prix, not the last race: results + standings, then the next race starts by itself.
  *   'single' Single race (and the hidden Knockout): results with the podium, then back to the lobby, where
  *            P1 chooses again and everybody has to ready up.
- *   'choose' Loser picks (between races): results, then everybody's selection
+ *   'choose' Time trial (the same track again) and Loser picks (between races): results, then everybody's selection
  *            quadrant; the next race starts when all are ready and the track is chosen.
  *   'final'  Grand Prix last race: results, then the 3D podium, then back to the lobby.
  *            (Loser picks STOP starts straight at the podium.)

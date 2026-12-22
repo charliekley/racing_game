@@ -275,7 +275,7 @@ export class SeriesHost {
     this.played.push(s.trackIndex);
     this.vote = s.mode === 'vote' ? new TrackVote(this.d.tracks.length, this.played) : null;
     // Grand Prix and a single race are look-only (the next race / the podium / the lobby comes by itself); only Loser picks and Vote let phones choose CHANGE or READY.
-    const kind: PostKind = s.mode === 'gp' ? (s.stage === 'over' ? 'final' : 'auto') : s.scoring ? 'choose' : 'single';
+    const kind: PostKind = s.mode === 'gp' ? (s.stage === 'over' ? 'final' : 'auto') : s.scoring || s.mode === 'time' ? 'choose' : 'single';
     this.post = new PostRaceFlow(kind);
     this.d.players.slots.postLock = kind !== 'choose';
     this.revealDone = true;
@@ -424,7 +424,7 @@ export class SeriesHost {
     if (!s) return this.d.startRace();
     if (this.podium) return this.d.toLobby();
     if (s.stage === 'over') return this.showPodium();
-    if (!s.scoring) return this.d.toLobby(); // single race: everybody readies up again in the lobby
+    if (!s.scoring && s.mode !== 'time') return this.d.toLobby(); // single race: everybody readies up again in the lobby
     if (s.mode === 'loser' && this.pickedTrack === null && this.picker() !== null) this.pickedTrack = this.tvPick;
     this.startNext();
   }

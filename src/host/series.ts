@@ -9,6 +9,7 @@
 
  *   knockout - one longer race: after every lap (from lap 2) the last kart is knocked out; the last one
  *            standing wins (rules in sim/knockout.ts). No points, like a single race.
+ *   time   - time trial: against the clock and the ghost of the fastest run; the same track again until the menu owner leaves.
  *   loser  - after each race the last-place HUMAN picks the next track; the menu
  *            owner (P1) ends the series with STOP. Points are kept like in a GP.
  */
@@ -23,6 +24,7 @@ export const MODE_NAMES: Record<SeriesMode, string> = {
   gp: 'Grand Prix',
   loser: 'Loser picks',
   vote: 'Vote',
+  time: 'Time trial',
   knockout: 'Knockout',
 };
 

@@ -8,6 +8,7 @@
 #app { padding: 2.4vh 2vw 2vh; gap: 1.6vh; }
 
 .title { display: flex; align-items: center; justify-content: space-between; }
+.house-rules { display: flex; gap: 1vw; margin-left: auto; margin-right: 2.4vw; }
 /* The wordmark: "Tilt" is tilted. */
 .logo { margin: 0; font-size: clamp(24px, 5vh, 56px); font-weight: 900; line-height: 1; letter-spacing: -0.03em; color: var(--text); }
 .logo span { display: inline-block; transform: rotate(-9deg); transform-origin: 60% 70%; color: var(--accent); }
@@ -40,7 +41,7 @@
 .mode-pill { border: 0; border-radius: 8px; background: none; color: var(--muted); padding: 0.9vh 0.7vw; font: 700 clamp(12px, min(2vh, 1.15vw), 20px) var(--font); white-space: nowrap; cursor: pointer; }
 .mode-pill:hover { color: var(--text); }
 .mode-pill.on { background: var(--accent); color: var(--on-accent); }
-/* Sip Kart: a switch, not a mode (the knob is drawn with ::before). */
+/* Sip Kart, Mirror: switches, not modes (the knob is drawn with ::before). */
 .sip-pill { display: flex; align-items: center; gap: 0.5em; padding-inline: 0.5vw; }
 .sip-pill::before { content: ''; width: 2.1em; height: 1.2em; border-radius: 99px; background: radial-gradient(circle at 0.6em 50%, #fff 0.4em, transparent 0.44em) var(--line); }
 .sip-pill.on { background: none; color: var(--text); }

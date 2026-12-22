@@ -291,7 +291,7 @@ function postMode(): PostMode {
   if (phase === 'lobby') return flow.currentStage === 'ready' ? 'choose' : 'lobby';
   if (phase !== 'results') return 'lobby';
   if (!series) return 'wait';
-  return series.stage === 'between' && isOpenEnded(series.mode) ? 'choose' : 'wait';
+  return series.stage === 'between' && (isOpenEnded(series.mode) || series.mode === 'time') ? 'choose' : 'wait';
 }
 
 function updatePostMode() {
@@ -366,7 +366,7 @@ const seriesMenu = new SeriesMenu({
 });
 $('stage').appendChild(seriesMenu.root);
 
-const MODE_SHORT = { single: 'Single race', gp: 'Grand Prix', loser: 'Loser picks', vote: 'Vote', knockout: 'Knockout' } as const; // (Knockout is only reachable from the dev URL)
+const MODE_SHORT = { single: 'Single race', gp: 'Grand Prix', loser: 'Loser picks', vote: 'Vote', time: 'Time trial', knockout: 'Knockout' } as const; // (Knockout is only reachable from the dev URL)
 
 function nameOfSlot(slot: number | null): string {
   return lobby.find((p) => p.slot === slot)?.name ?? 'Someone';
@@ -429,6 +429,8 @@ function updateSeriesUi() {
     } else if (s.mode === 'vote') {
       const next = s.picked ? `next: ${trackCards?.[s.track]?.name ?? 'track chosen'}` : 'waiting for the votes';
       text.textContent = [standing, next].filter(Boolean).join(' · ');
+    } else if (s.mode === 'time') {
+      text.textContent = 'Same track again';
     } else {
       text.textContent = [race, standing].filter(Boolean).join(' · ');
     }

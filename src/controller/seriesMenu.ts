@@ -31,6 +31,7 @@ const MODES: { mode: SeriesMode; label: string; sub: string }[] = [
   { mode: 'gp', label: 'Grand Prix', sub: 'A cup of four races, for points' },
   { mode: 'loser', label: 'Loser picks', sub: 'Last place chooses the next track' },
   { mode: 'vote', label: 'Vote', sub: 'Everybody votes for the next track' },
+  { mode: 'time', label: 'Time trial', sub: 'Beat the ghost of the best run' },
 ];
 
 export type MenuKind = ForcedKind;

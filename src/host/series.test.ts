@@ -34,9 +34,10 @@ describe('modes', () => {
     expect(nextMode('single')).toBe('gp');
     expect(nextMode('gp')).toBe('loser');
     expect(nextMode('loser')).toBe('vote');
-    expect(nextMode('vote')).toBe('single');
-    expect(nextMode('single', -1)).toBe('vote');
-    expect(Object.keys(MODE_NAMES)).toHaveLength(5); // (the Knockout name stays for the dev URL)
+    expect(nextMode('vote')).toBe('time');
+    expect(nextMode('time')).toBe('single');
+    expect(nextMode('single', -1)).toBe('time');
+    expect(Object.keys(MODE_NAMES)).toHaveLength(6); // (the Knockout name stays for the dev URL)
   });
 });
 

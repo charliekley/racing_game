@@ -126,6 +126,11 @@ export class TrackPreview {
   shotOf(def: TrackDef): string | null {
     return this.shots.get(def.name) ?? null;
   }
+  /** Lap length in metres. */
+  lengthOf(def: TrackDef): number {
+    return this.entry(def).length;
+  }
+
   show(def: TrackDef): void {
     const entry = this.entry(def);
     const changed = this.nameEl.textContent !== def.name;

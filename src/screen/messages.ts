@@ -54,6 +54,7 @@ export interface RaceSetup {
   laps: number;
   knockout: boolean;
   mirror: boolean;
+  timeTrial: boolean;
   /** In grid order: people first, then the fill-in bots. */
   racers: ScreenRacer[];
 }
@@ -135,7 +136,7 @@ export function parseRace(m: unknown): RaceSetup | null {
     return { ...p, bot: r.bot === true, loadout: sanitizeLoadout(l), wins: sanitizeWins(r.wins) };
   });
   if (!racers || racers.length === 0 || new Set(racers.map((r) => r.slot)).size !== racers.length) return null;
-  return { id: o.id, track: o.track, laps: o.laps, knockout: o.knockout === true, mirror: o.mirror === true, racers };
+  return { id: o.id, track: o.track, laps: o.laps, knockout: o.knockout === true, mirror: o.mirror === true, timeTrial: o.timeTrial === true, racers };
 }
 
 export function parseResults(m: unknown): ScreenResults | null {

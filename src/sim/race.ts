@@ -95,6 +95,11 @@ export interface RaceOptions {
    * the bots. Bots still racing get an estimated finish time (see `finishBotsByEstimate`).
    */
   humans?: readonly number[];
+  /**
+   * Time trial: everybody drives against the clock. No item boxes, bumping or slipstream (see World); everyone starts
+   * with three Dashes, and the race waits for every kart instead of ending with the second-to-last one.
+   */
+  timeTrial?: boolean;
 }
 
 export class Race {
@@ -108,6 +113,7 @@ export class Race {
   private lastFinishAt: number | null = null;
   /** Knockout rules (null in a normal race). */
   readonly knockout: Knockout | null;
+  readonly timeTrial: boolean;
   /** Slots driven by people (empty = no "all humans finished" rule, e.g. bot-only tests). */
   private readonly humans: Set<number>;
   /** People whose phone is gone: the autopilot drives their kart, and the race does not wait for them. */
@@ -123,6 +129,7 @@ export class Race {
     slots: number[],
     options: RaceOptions = {},
   ) {
+    this.timeTrial = options.timeTrial === true;
     this.knockout = options.knockout ? new Knockout(slots) : null;
     this.humans = new Set(options.humans ?? []);
     for (const slot of slots) {
@@ -345,7 +352,7 @@ export class Race {
         // kart still racing is placed last by the loop below (finished stays false = DNF).
         // (finishedCount >= 1 keeps a 1-kart race from ending before it has finished.)
         const finishedCount = this.finishOrder.length;
-        const lastOneLeft = finishedCount >= 1 && this.racers.size - finishedCount <= 1;
+        const lastOneLeft = !this.timeTrial && finishedCount >= 1 && this.racers.size - finishedCount <= 1;
         // Or the straggler timeout since the latest finish (everyone left is a DNF by distance).
         const timedOut = this.lastFinishAt !== null && this.time - this.lastFinishAt > STRAGGLER_TIMEOUT_SECONDS;
         // Or every human has finished: end now, the bots get estimated times instead of everyone waiting for them.

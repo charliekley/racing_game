@@ -398,6 +398,11 @@ export class KartView {
     }
   }
 
+  /** The time trial ghost casts no contact shadow. */
+  hideShadow(scene: THREE.Scene): void {
+    scene.remove(this.contact);
+  }
+
   /** The driver's throwing move (does nothing if one is already playing). */
   throwItem(): void {
     this.rig.throwItem();

@@ -775,4 +775,10 @@ export class Track implements Ground {
     const lateral = [-1, 1, 0][col] * this.def.width * GRID_SIDE;
     return { x: a.x + a.rx * lateral, z: a.z + a.rz * lateral, heading: a.heading };
   }
+
+  /** Time trial start: all karts side by side on the front row, so nobody has further to go than another. */
+  trialSpot(index: number, count: number): { x: number; z: number; heading: number } {
+    const { x, z, heading } = this.pointAt(this.length - GRID_FIRST_ROW, (index - (count - 1) / 2) * 2.6);
+    return { x, z, heading };
+  }
 }

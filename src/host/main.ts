@@ -27,6 +27,9 @@ import { SelectView } from './selectView';
 import { RACER_COUNTS, nextRacers, sanitizeRacers, type RacerCount } from './raceSettings';
 import { SettingsPanel } from './settingsPanel';
 import { TrackPreview } from './trackPreview';
+import { TimeTrials, trialKey } from './timeTrials';
+import { OnlineTimes, TIMES_DB } from './timesOnline';
+import { formatTime } from './raceTime';
 import { RecordBook } from './records';
 import { PlayerManager } from './playerManager';
 import { SelectionHub } from './selectionHub';
@@ -336,6 +339,9 @@ let track = loadTrack();
 const trackPreview = new TrackPreview($<HTMLCanvasElement>('track-map'), $('track-name'), $('track-meta'), $<HTMLImageElement>('track-shot'));
 const records = new RecordBook(browserStorage());
 trackPreview.records = records;
+/** Time trial times: on this laptop, and in the shared online list once that is set up (docs/LEADERBOARD.md). */
+const TIMES_ADDRESS = (import.meta.env.DEV && new URLSearchParams(location.search).get('timesdb')) || TIMES_DB; // (?timesdb= for testing)
+const trials = new TimeTrials(browserStorage(), TIMES_ADDRESS ? new OnlineTimes(TIMES_ADDRESS) : null);
 trackPreview.show(track);
 /** Make `def` the lobby's selected track (keyboard, TV buttons, or P1's phone all end up here). */
 function selectTrack(def: TrackDef) {
@@ -384,7 +390,7 @@ const modeBtns = SERIES_MODES.map((m) => {
   modePills.appendChild(b);
   return b;
 });
-// Sip Kart is a switch next to the modes: it goes with any of them.
+// House rules are switches in the top corner: they go with any mode.
 function ruleSwitch(label: string, toggle: () => void): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
@@ -399,14 +405,19 @@ function ruleSwitch(label: string, toggle: () => void): HTMLButtonElement {
 }
 const sipBtn = ruleSwitch('Sip Kart', () => seriesHost.setSip(!seriesHost.sip));
 const mirrorBtn = ruleSwitch('Mirror', () => seriesHost.setMirror(!seriesHost.mirror));
-modePills.after(sipBtn, mirrorBtn);
+$('house-rules').append(sipBtn, mirrorBtn);
+let trialsAsked = '';
+trials.onChange = () => {
+  updateModeUi();
+  if (driving) game?.trialsChanged();
+};
 /** Highlight the chosen mode; in Grand Prix the track panel says "all tracks" instead of one name. */
 function updateModeUi() {
   const m = seriesHost.mode;
   SERIES_MODES.forEach((mode, i) => modeBtns[i].classList.toggle('on', mode === m));
   $('mode-note').textContent = seriesHost.choosing
     ? `${seriesHost.ownerName()} is choosing on their phone…`
-    : m === 'single' ? 'One race, then back here' : m === 'gp' ? 'A cup of races, points for every place' : m === 'vote' ? 'Everybody votes for the next track' : 'Last place picks the next track';
+    : m === 'single' ? 'One race, then back here' : m === 'gp' ? 'A cup of races, points for every place' : m === 'vote' ? 'Everybody votes for the next track' : m === 'time' ? 'Beat the ghost of the best run' : 'Last place picks the next track';
   document.querySelector('.track-panel')!.classList.toggle('gp', m === 'gp');
   $('track-label').textContent = m === 'gp' ? 'Cup' : 'Track';
   sipBtn.classList.toggle('on', seriesHost.sip);
@@ -421,6 +432,17 @@ function updateModeUi() {
     if (first) trackPreview.show(first);
     $('track-name').textContent = cup.name;
     $('track-meta').textContent = Array.isArray(cup.tracks) ? cup.tracks.join(', ') : `${cupLength(cup, TRACKS.length)} races`;
+  }
+  if (m === 'time') {
+    // The time to beat. The first look at a track also fetches the shared list (and the ghost, so it is there at the start).
+    const t = { name: track.name, laps: track.laps, length: trackPreview.lengthOf(track), mirror: seriesHost.mirror };
+    const best = trials.board(t).rows[0];
+    if (best) $('track-meta').textContent = `${track.laps} laps\nBest ${formatTime(best.time)} ${best.name}`;
+    const key = trialKey(t);
+    if (key !== trialsAsked) {
+      trialsAsked = key;
+      void trials.refresh(t);
+    }
   }
 }
 
@@ -580,6 +602,8 @@ function startDriving() {
   game.racers = racers; // RACERS: bots fill the grid up to this many karts
   game.sipKart = seriesHost.sip;
   game.mirror = seriesHost.mirror;
+  game.trials = trials;
+  game.timeTrial = seriesHost.series?.mode === 'time';
   game.stats = seriesHost.stats;
   game.knockout = seriesHost.series?.mode === 'knockout'; // Knockout: more laps, the last kart is out after every lap
   if (import.meta.env.DEV) (window as unknown as { __game?: Game }).__game = game; // debugging aid (dev server only)
