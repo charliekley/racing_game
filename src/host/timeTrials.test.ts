@@ -27,7 +27,9 @@ function fakeDatabase() {
     if (init?.method === 'PUT') {
       const body = JSON.parse(init.body!) as { t: number };
       const old = db.get(path) as { t: number } | undefined;
-      if (old && body.t >= old.t) return new Response('{"error":"Permission denied"}', { status: 401 });
+      const line = (g: { w?: string; t: number }) => (db.get(`${path.replace('ghosts', 'times')}/${g.w}`) as { t: number } | undefined)?.t === g.t;
+      const isGhost = path.startsWith('ghosts');
+      if ((isGhost && !line(body)) || (old && body.t >= old.t && !(isGhost && !line(old)))) return new Response('{"error":"Permission denied"}', { status: 401 });
       db.set(path, body);
       return new Response(init.body);
     }
@@ -103,6 +105,49 @@ describe('time trial times', () => {
     expect(await net.sendRow(key, { name: 'Ana', time: 151, loadout })).toBe(false);
     expect(db.get(`times/${key}/ana`)).toMatchObject({ t: 150 });
     warn.mockRestore();
+  });
+
+  it('forgets a run that was deleted in the database, everywhere, together with its ghost', async () => {
+    const { db } = fakeDatabase();
+    const net = new OnlineTimes('https://db.example');
+    const key = trialKey(T);
+    const [a, b] = [new TimeTrials(store(), net), new TimeTrials(store(), net)];
+    a.submit(T, [run('Stupid', 120)]);
+    await a.refresh(T);
+    b.submit(T, [run('Bo', 140)]);
+    await b.refresh(T);
+    expect(b.ghost(T)?.name).toBe('Stupid');
+    db.delete(`times/${key}/stupid`); // only the line; the ghost stays behind in the database
+    for (const x of [a, b, a]) await x.refresh(T);
+    for (const x of [a, b]) {
+      expect(x.board(T).rows.map((r) => r.name)).toEqual(['Bo']);
+      expect(x.ghost(T)?.name).not.toBe('Stupid');
+    }
+    expect([...db.keys()].filter((k) => k.startsWith('times'))).toEqual([`times/${key}/bo`]);
+    // The next recorded run becomes the ghost, although it is slower than the deleted one.
+    b.submit(T, [run('Bo', 138)]);
+    await b.refresh(T);
+    await a.refresh(T);
+    expect(a.ghost(T)).toMatchObject({ name: 'Bo', time: 138 });
+    // The same person may come back.
+    a.submit(T, [run('Stupid', 150)]);
+    await a.refresh(T);
+    expect(a.board(T).rows.map((r) => r.name)).toEqual(['Bo', 'Stupid']);
+  });
+
+  it('takes over a name that was corrected in the database', async () => {
+    const { db } = fakeDatabase();
+    const net = new OnlineTimes('https://db.example');
+    const a = new TimeTrials(store(), net);
+    a.submit(T, [run('Stupid', 120)]);
+    await a.refresh(T);
+    db.get(`times/${trialKey(T)}/stupid`)!.n = 'Sam';
+    const b = new TimeTrials(store(), net);
+    for (const x of [a, b]) {
+      await x.refresh(T);
+      expect(x.board(T).rows.map((r) => r.name)).toEqual(['Sam']);
+      expect(x.ghost(T)?.name).toBe('Sam');
+    }
   });
 
   it('makes safe database keys from any name', () => {

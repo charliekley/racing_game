@@ -19,8 +19,9 @@
     "ghosts": {
       "$track": {
         ".read": true,
-        ".write": "$track.matches(/^[a-z0-9-]+$/) && $track.length < 70 && newData.exists() && (!data.exists() || newData.child('t').val() < data.child('t').val())",
-        ".validate": "newData.hasChildren(['n', 't', 'c', 'k', 'l', 'd'])",
+        ".write": "$track.matches(/^[a-z0-9-]+$/) && $track.length < 70 && newData.exists() && (!data.exists() || newData.child('t').val() < data.child('t').val() || root.child('times').child($track).child(data.child('w').val()).child('t').val() !== data.child('t').val())",
+        ".validate": "newData.hasChildren(['n', 't', 'c', 'k', 'w', 'l', 'd'])",
+        "w": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().matches(/^[a-z0-9_-]+$/) && root.child('times').child($track).child(newData.val()).child('t').val() === newData.parent().child('t').val()" },
         "n": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 12" },
         "t": { ".validate": "newData.isNumber() && newData.val() >= 45 && newData.val() <= 1200" },
         "c": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 32" },

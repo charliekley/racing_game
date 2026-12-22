@@ -14,6 +14,14 @@ are shared: everybody who opens the game sees the same list and races the ghost 
 
 The address is not a secret: it is in the page for everybody to see. The rules protect the data.
 
+## Deleting a run or a name
+
+In the Firebase console open **Realtime Database > Data**, then `times` > the track > the name. Hover over the line and
+press the bin (or the x). That is all: the ghost of that run stops showing by itself, and laptops that still remember the
+time forget it the next time they load that track. To only fix a name, click the value of `n` and type another one.
+
+(In the console the owner of the project may change everything; the rules only limit the game's visitors.)
+
 ## How it works
 
 - `times/<track>/<name>`: one line per name. The server only accepts a FASTER time for a name.
@@ -21,8 +29,7 @@ The address is not a secret: it is in the page for everybody to see. The rules p
 - `<track>` contains the lap count and length, so a rebuilt track starts a new list. Mirror has its own list. If the driving
   changes a lot, raise `PHYSICS_VERSION` in `src/host/timeTrials.ts` to start all lists again.
 - Offline times are sent the next time that track is opened in time trial.
-- Nothing stops a determined person from sending a made-up time. Delete such a line on the **Data** tab (and the track's
-  entry under `ghosts` if it came with a ghost).
+- Nothing stops a determined person from sending a made-up time. Delete such a line as described above.
 
 ## Testing without the real database
 

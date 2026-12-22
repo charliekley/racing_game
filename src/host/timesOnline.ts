@@ -10,10 +10,10 @@
  * Setup: see docs/LEADERBOARD.md. Without an address the game keeps times on this laptop only.
  */
 import { parseGhost, type Ghost } from '../shared/ghost';
-import { BOARD_SIZE, parseRow, type TrialRow } from './timeTrials';
+import { BOARD_SIZE, parseRow, type OnlineRow, type TrialRow } from './timeTrials';
 
 /** The address of the database, like 'https://tilt-kart-default-rtdb.firebaseio.com'. Empty = no shared list. */
-export const TIMES_DB = '';
+export const TIMES_DB = 'https://tilt-kart-time-trials-default-rtdb.firebaseio.com';
 
 const TIMEOUT_MS = 6000;
 
@@ -52,13 +52,20 @@ export class OnlineTimes {
   }
 
   /** The fastest times of a track. */
-  async rows(key: string): Promise<TrialRow[]> {
+  async rows(key: string): Promise<OnlineRow[]> {
     const x = await this.call(`times/${key}`, { orderBy: '"t"', limitToFirst: String(BOARD_SIZE) });
-    return Object.values((x ?? {}) as Record<string, unknown>).flatMap((r) => parseRow(unpack(r)) ?? []);
+    return Object.entries((x ?? {}) as Record<string, unknown>).flatMap(([who, r]) => {
+      const row = parseRow(unpack(r));
+      return row ? [{ ...row, who }] : [];
+    });
   }
 
-  async ghost(key: string): Promise<Ghost | null> {
-    return parseGhost(unpack(await this.call(`ghosts/${key}`)));
+  /** The recorded run, and whose line in the list it belongs to (`who`). */
+  async ghost(key: string): Promise<{ ghost: Ghost; who: string } | null> {
+    const x = await this.call(`ghosts/${key}`);
+    const ghost = parseGhost(unpack(x));
+    const who = (x as { w?: unknown } | null)?.w;
+    return ghost && typeof who === 'string' ? { ghost, who } : null;
   }
 
   /** `at` is filled in by the server's own clock. */
@@ -67,6 +74,6 @@ export class OnlineTimes {
   }
 
   sendGhost(key: string, g: Ghost): Promise<boolean> {
-    return this.put(`ghosts/${key}`, { ...pack(g), l: g.laps.map((t) => Math.round(t * 1000) / 1000), d: g.data });
+    return this.put(`ghosts/${key}`, { ...pack(g), w: nameKey(g.name), l: g.laps.map((t) => Math.round(t * 1000) / 1000), d: g.data });
   }
 }

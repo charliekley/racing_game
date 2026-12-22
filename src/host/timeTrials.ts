@@ -27,6 +27,10 @@ export interface TrialRow {
   time: number;
   loadout: Loadout;
 }
+/** A line of the online list; `who` is its key in the database. */
+export type OnlineRow = TrialRow & { who: string };
+/** A time on this laptop. `sent` = the online list has had it, so if it is missing there, somebody deleted it. */
+type LocalRow = TrialRow & { sent?: boolean };
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -49,8 +53,8 @@ export function parseRow(x: unknown): TrialRow | null {
 }
 
 /** Best time per name, fastest first. */
-export function mergeRows(...lists: readonly (readonly TrialRow[])[]): TrialRow[] {
-  const best = new Map<string, TrialRow>();
+export function mergeRows<R extends TrialRow>(...lists: readonly (readonly R[])[]): R[] {
+  const best = new Map<string, R>();
   for (const r of lists.flat()) {
     const k = r.name.toLowerCase();
     if (!best.has(k) || r.time < best.get(k)!.time) best.set(k, r);
@@ -86,9 +90,13 @@ export class TimeTrials {
     }
   }
 
-  private localRows(key: string): TrialRow[] {
+  private localRows(key: string): LocalRow[] {
     const x = this.read(`tiltkart.times.${key}`);
-    return Array.isArray(x) ? mergeRows(x.flatMap((r) => parseRow(r) ?? [])) : [];
+    if (!Array.isArray(x)) return [];
+    return mergeRows(x.flatMap((r): LocalRow[] => {
+      const row = parseRow(r);
+      return row ? [(r as LocalRow).sent === true ? { ...row, sent: true } : row] : [];
+    }));
   }
 
   private localGhost(key: string): Ghost | null {
@@ -99,7 +107,7 @@ export class TimeTrials {
   board(t: TrialTrack): { rows: TrialRow[]; shared: boolean } {
     const key = trialKey(t);
     const net = this.online.get(key);
-    return { rows: mergeRows(this.localRows(key), net ?? []), shared: net !== undefined };
+    return { rows: mergeRows<TrialRow>(net ? this.localRows(key).filter((r) => !r.sent) : this.localRows(key), net ?? []), shared: net !== undefined };
   }
 
   /** The fastest run we have a recording of. */
@@ -110,33 +118,57 @@ export class TimeTrials {
     return mine && (!net || mine.time <= net.time) ? mine : (net ?? null);
   }
 
-  /** Fetch the online list and ghost, and send what this laptop has that is better. Never throws; offline just changes nothing. */
+  /**
+   * Fetch the online list and ghost, and send what this laptop has that is new or better. Never throws; offline just
+   * changes nothing. The online list has the last word: a line that was deleted there is forgotten here too.
+   */
   async refresh(t: TrialTrack): Promise<void> {
     if (!this.net) return;
     const key = trialKey(t);
     try {
-      const rows = await this.net.rows(key);
-      for (const r of this.localRows(key)) {
-        const theirs = rows.find((o) => sameName(o.name, r.name));
-        // (The list only holds the top of the table: someone missing from it may have a better time further down. The server refuses slower ones.)
-        if ((!theirs || r.time < theirs.time) && (await this.net.sendRow(key, r))) rows.push(r);
+      let rows = await this.net.rows(key);
+      const unsent = this.localRows(key).filter((r) => !r.sent);
+      const done: TrialRow[] = [];
+      for (const r of unsent) {
+        // (Refused = the list has a faster time under this name. Either way it has been dealt with.)
+        await this.net.sendRow(key, r);
+        done.push(r);
       }
-      this.online.set(key, mergeRows(rows));
+      if (done.length) rows = await this.net.rows(key);
+      rows.sort((a, b) => a.time - b.time);
+      const lowest = rows.length < BOARD_SIZE ? Infinity : rows[rows.length - 1].time; // (we only get the top of the list)
+      const deleted = (r: TrialRow) => r.time < lowest && !rows.some((o) => sameName(o.name, r.name));
+      // Read again: a race may have ended while we waited.
+      const now = this.localRows(key).map((r) => (r.sent || done.some((d) => sameName(d.name, r.name) && d.time === r.time) ? { ...r, sent: true } : r));
+      this.write(`tiltkart.times.${key}`, now.filter((r) => !r.sent || !deleted(r)));
+      this.online.set(key, rows);
+      await this.refreshGhost(key, rows);
       this.onChange(key);
-      const best = this.online.get(key)![0];
-      const mine = this.localGhost(key);
-      const have = this.ghosts.get(key);
-      if (mine && best && mine.time <= best.time + 1e-6) {
-        if (have?.time !== mine.time) await this.net.sendGhost(key, mine);
-        this.ghosts.set(key, mine);
-      } else if (best && have?.time !== best.time) {
-        const g = await this.net.ghost(key);
-        if (g) this.ghosts.set(key, g);
-        this.onChange(key);
-      }
     } catch (err) {
       console.warn('Online times unavailable', err);
     }
+  }
+
+  /** A ghost only counts while its time is in the list: deleting the line removes the ghost with it. */
+  private async refreshGhost(key: string, rows: readonly OnlineRow[]): Promise<void> {
+    const net = this.net!;
+    const lineOf = (g: Ghost, who?: string) => rows.find((r) => Math.abs(r.time - g.time) < 1e-6 && (who === undefined ? sameName(r.name, g.name) : r.who === who));
+    const known = this.ghosts.get(key);
+    let theirs = known && known.time === rows[0]?.time && lineOf(known) ? known : null;
+    if (!theirs) {
+      const got = rows.length ? await net.ghost(key) : null;
+      const line = got && lineOf(got.ghost, got.who);
+      theirs = line ? { ...got.ghost, name: line.name } : null; // (a name corrected in the database shows here too)
+    }
+    const mine = this.localGhost(key);
+    if (mine && !lineOf(mine)) {
+      // Deleted (or renamed) online, unless its time has not been sent yet.
+      if (!this.localRows(key).some((r) => !r.sent && sameName(r.name, mine.name) && r.time === mine.time)) this.write(`tiltkart.ghost.${key}`, null);
+    } else if (mine && (!theirs || mine.time < theirs.time)) {
+      if (await net.sendGhost(key, mine)) theirs = mine;
+    }
+    if (theirs) this.ghosts.set(key, theirs);
+    else this.ghosts.delete(key);
   }
 
   /**
@@ -152,7 +184,7 @@ export class TimeTrials {
       best: r.time < (before.find((b) => sameName(b.name, r.name))?.time ?? Infinity),
       first: r.time === record && r.time < (before[0]?.time ?? Infinity),
     }));
-    this.write(`tiltkart.times.${key}`, mergeRows(this.localRows(key), runs.map(({ name, time, loadout }) => ({ name, time, loadout }))));
+    this.write(`tiltkart.times.${key}`, mergeRows<LocalRow>(this.localRows(key), runs.map(({ name, time, loadout }) => ({ name, time, loadout }))));
     // Keep a recording if it beats every ghost we have.
     const old = this.ghost(t)?.time ?? Infinity;
     const fastest = runs.filter((r) => r.data !== null && r.time < old).sort((a, b) => a.time - b.time)[0];
