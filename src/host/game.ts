@@ -172,6 +172,8 @@ interface PlayerView {
 
 /** Remote screen: the map sits in the lower right corner, whatever the number of views. */
 const FEED_MINIMAP: Rect = { x: 0.8, y: 0.66, w: 0.19, h: 0.32 };
+/** Items that leave the driver's hand: using one plays the throwing move. */
+const THROWN_ITEMS: ReadonlySet<ItemId> = new Set<ItemId>(['slick', 'ricochet', 'seeker', 'hunter', 'decoy']);
 /** How long (s) the grid waits for phones that have not confirmed they are level. */
 const LEVEL_TIMEOUT = 30;
 /** Seconds a phone may be gone before the autopilot takes the wheel (a short Wi-Fi hiccup should not). */
@@ -1164,6 +1166,7 @@ export class Game {
         hud?.flash('item');
         break;
       case 'itemUse':
+        if (THROWN_ITEMS.has(e.id)) this.kartViewOf(e.slot)?.throwItem();
         if (e.id === 'dash') {
           this.fx.boostBurst(p.x, p.y, p.z, p.heading);
           hud?.flash('boost');
@@ -1223,10 +1226,10 @@ export class Game {
           this.haptic(e.slot, HAPTICS.startBoost);
           break;
         case 'sip':
-          this.viewOf(e.slot)?.hud.showSip(ITEMS.sipSeconds, this.nameOf(e.attacker));
+          this.viewOf(e.slot)?.hud.showSip(ITEMS.sipSeconds, this.plainNameOf(e.attacker));
           if (!this.isBot(e.slot)) {
             this.haptic(e.slot, HAPTICS.sip);
-            this.players.sendTo(e.slot, { t: 'sip', seconds: ITEMS.sipSeconds, by: this.nameOf(e.attacker) });
+            this.players.sendTo(e.slot, { t: 'sip', seconds: ITEMS.sipSeconds, by: this.plainNameOf(e.attacker) });
           }
           break;
         case 'perfectStart':
@@ -1365,8 +1368,13 @@ export class Game {
     }
   }
 
+  private plainNameOf(slot: number): string {
+    return this.players.slots.slots[slot]?.name ?? this.botRoster.get(slot)?.name ?? `P${slot + 1}`;
+  }
+
+  /** The name in capitals, for the race banners. */
   private nameOf(slot: number): string {
-    return (this.players.slots.slots[slot]?.name ?? (this.botRoster.get(slot)?.name ?? `P${slot + 1}`)).toUpperCase();
+    return this.plainNameOf(slot).toUpperCase();
   }
 
   /** "HIT NAME!" for the attacker, only when the victim is a person (not a bot): see attackToast in raceSettings.ts. */

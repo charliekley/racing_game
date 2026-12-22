@@ -289,6 +289,7 @@ export class KartView {
     for (let i = 0; i < fi.length; i++) fi[i] = face.weights[i];
     inp.look = face.look.amount;
     inp.lookSide = face.look.side;
+    // (Items fired straight from the slot: Game calls throwItem below.)
     // An item that was dragged or orbiting is gone: it was thrown (losing it to a hit is not a throw, the rig ignores that).
     const carried = this.trailingItem ? 1 : (this.pack?.count ?? 0);
     if (carried < this.lastCarried && cur.spinTime <= 0 && cur.shrinkTime <= 0) this.rig.throwItem();
@@ -395,6 +396,11 @@ export class KartView {
       if (mesh) mesh.visible = true;
       this.shownHeld = mesh;
     }
+  }
+
+  /** The driver's throwing move (does nothing if one is already playing). */
+  throwItem(): void {
+    this.rig.throwItem();
   }
 
   dispose(scene: THREE.Scene): void {
