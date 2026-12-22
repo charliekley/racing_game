@@ -78,6 +78,8 @@ export interface MapData {
   start: { x: number; z: number; heading: number };
   /** Highest road point (m); heights are shaded from 0 up to this. */
   maxHeight: number;
+  /** Mirror mode: draw the map with left and right swapped. */
+  mirror?: boolean;
 }
 
 /** A kart on the map. `own` = the viewer's own kart (drawn bigger, with a ring, on top). */
@@ -287,7 +289,7 @@ export function makeView(size: MapSize, data: MapData, opts: MapOpts = {}): MapV
   return {
     scale,
     u: Math.min(size.w, size.h) / 150,
-    toScreen: (x, z) => [size.w / 2 - (x - cx) * scale, size.h / 2 - (z - cz) * scale],
+    toScreen: (x, z) => [size.w / 2 - (x - cx) * scale * (data.mirror ? -1 : 1), size.h / 2 - (z - cz) * scale],
   };
 }
 

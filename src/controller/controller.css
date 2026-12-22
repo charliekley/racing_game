@@ -425,8 +425,11 @@ body.playing.need-rotate .rotate { display: flex; }
 .menu-mode small, .menu-sip small { color: var(--muted); font-size: clamp(11px, 3.6cqh, 14px); line-height: 1.2; }
 .menu-mode.on { background: var(--accent); color: var(--on-accent); }
 .menu-mode.on small { color: inherit; }
-/* Sip Kart is a switch, so it looks like one. */
-.menu-sip { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; background: none; border-top: 1px solid var(--line); border-radius: 0; }
+/* House rules are switches, so they look like switches. */
+.menu-rules { flex: 1; min-height: 0; display: flex; gap: 16px; border-top: 1px solid var(--line); }
+.overlay.menu:not(.forced) .menu-rules { flex-direction: column; gap: 0; flex: 1.4; }
+.overlay.menu:not(.forced) .menu-sip small { display: none; }
+.menu-sip { flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; background: none; border-radius: 0; min-width: 0; }
 .menu-sip span { display: flex; flex-direction: column; min-width: 0; }
 .menu-sip i { flex: none; width: 48px; height: 28px; border-radius: 99px; background: var(--line); }
 .menu-sip i::before { content: ''; display: block; width: 22px; height: 22px; margin: 3px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
@@ -442,6 +445,10 @@ body.playing.need-rotate .rotate { display: flex; }
 .menu .tile small { color: var(--muted); font-size: 12px; }
 .menu .tile.on { background: var(--accent); color: var(--on-accent); }
 .menu .tile.on small { color: inherit; }
+/* A vote: three big tiles. */
+.menu-tracks.vote { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.menu-tracks.vote .tile { background: var(--panel); padding: 8px 8px 10px; }
+.menu-tracks.vote .tile b { font-size: clamp(15px, 5.5cqh, 22px); }
 /* The cups: one row each, with its courses. */
 .menu-tracks.cups { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); align-content: stretch; gap: 6px; }
 .cup { min-height: 0; border: 0; border-radius: 12px; background: var(--panel); color: var(--text); display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto auto 1fr; align-items: center; column-gap: 12px; padding: 5px 6px 5px 16px; text-align: left; overflow: hidden; }

@@ -19,6 +19,7 @@ export interface SeriesMenuActions {
   setTrack(track: number): void;
   setCup(cup: number): void;
   setSip(on: boolean): void;
+  setMirror(on: boolean): void;
   pick(track: number): void;
   stop(): void;
   /** Forced pop-up finished: the host stops waiting for us. `track` = the chosen track (omitted in Grand Prix). */
@@ -29,9 +30,10 @@ const MODES: { mode: SeriesMode; label: string; sub: string }[] = [
   { mode: 'single', label: 'Single race', sub: 'One track of your choice' },
   { mode: 'gp', label: 'Grand Prix', sub: 'A cup of four races, for points' },
   { mode: 'loser', label: 'Loser picks', sub: 'Last place chooses the next track' },
+  { mode: 'vote', label: 'Vote', sub: 'Everybody votes for the next track' },
 ];
 
-export type MenuKind = 'setup' | 'pick';
+export type MenuKind = ForcedKind;
 
 /**
  * The same overlay has two personalities:
@@ -127,12 +129,13 @@ export class SeriesMenu {
   private render(): void {
     const info = this.info;
     if (!info) return;
-    const picking = this.kind === 'pick';
+    const voting = this.kind === 'vote';
+    const picking = voting || this.kind === 'pick'; // choosing the next track of a running series
     const forced = this.forced !== null;
     const modeStep = forced && !picking && this.step === 'mode';
     const trackStep = forced && !picking && this.step === 'track';
     this.root.classList.toggle('forced', forced);
-    this.title.textContent = picking ? 'Pick the next track' : modeStep ? 'What are we racing?' : trackStep ? (info.mode === 'gp' ? 'Pick a cup' : 'Pick a track') : 'Race setup';
+    this.title.textContent = voting ? 'Vote for the next track' : picking ? 'Pick the next track' : modeStep ? 'What are we racing?' : trackStep ? (info.mode === 'gp' ? 'Pick a cup' : 'Pick a track') : 'Race setup';
     this.modes.classList.toggle('hidden', picking || trackStep);
     this.root.querySelector('.menu-right')!.classList.toggle('hidden', modeStep);
     this.stopBtn.classList.toggle('hidden', !(picking && this.canStop));
@@ -162,12 +165,13 @@ export class SeriesMenu {
         });
         return b;
       }),
-      this.sipSwitch(info.sip === true),
+      this.switches(info),
     );
 
     // Grand Prix: the cups instead of the tracks.
     const gp = !picking && info.mode === 'gp';
     this.tracks.classList.toggle('cups', gp);
+    this.tracks.classList.toggle('vote', voting);
     this.note.textContent = '';
     if (gp) {
       this.tracks.replaceChildren(...CUPS.map((_, i) => this.cupCard(i, info, trackStep)));
@@ -175,7 +179,7 @@ export class SeriesMenu {
     }
     const count = this.cards?.length ?? 4;
     this.tracks.replaceChildren(
-      ...Array.from({ length: count }, (_, i) => {
+      ...Array.from({ length: count }, (_, i) => i).filter((i) => !voting || info.vote?.options.includes(i)).map((i) => {
         const card = this.cards?.[i];
         const b = document.createElement('button');
         b.type = 'button';
@@ -204,15 +208,25 @@ export class SeriesMenu {
     );
   }
 
-  /** The Sip Kart house rule: a switch that goes with any mode. */
-  private sipSwitch(on: boolean): HTMLElement {
+  /** House rules: switches that go with any mode. */
+  private switches(info: SeriesInfo): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'menu-rules';
+    row.append(
+      this.ruleSwitch('Sip Kart', 'A Cheers item: everyone else sips', info.sip === true, (on) => this.actions.setSip(on)),
+      this.ruleSwitch('Mirror', 'Left and right are swapped', info.mirror === true, (on) => this.actions.setMirror(on)),
+    );
+    return row;
+  }
+
+  private ruleSwitch(label: string, sub: string, on: boolean, set: (on: boolean) => void): HTMLElement {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `menu-sip${on ? ' on' : ''}`;
     b.setAttribute('role', 'switch');
     b.setAttribute('aria-checked', String(on));
-    b.innerHTML = '<span><b>Sip Kart</b><small>A Cheers item makes everyone else take a sip</small></span><i></i>';
-    b.addEventListener('click', () => this.actions.setSip(!on));
+    b.innerHTML = `<span><b>${label}</b><small>${sub}</small></span><i></i>`; // (fixed texts from above)
+    b.addEventListener('click', () => set(!on));
     return b;
   }
 

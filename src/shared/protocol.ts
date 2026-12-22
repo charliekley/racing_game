@@ -109,12 +109,14 @@ export interface LobbyPlayerInfo {
 
 // --- Race modes (see src/host/series.ts) ---------------------------------------
 
-export type SeriesMode = 'single' | 'gp' | 'loser' | 'knockout';
+export type SeriesMode = 'single' | 'gp' | 'loser' | 'vote' | 'knockout';
+/** Modes that go on race after race until the menu owner presses Stop. */
+export const isOpenEnded = (m: SeriesMode): boolean => m === 'loser' || m === 'vote';
 /**
  * The modes players can choose (TV chips, the phone's mode menu, saved settings). Knockout is not offered any more:
  * its rules still exist in src/sim/knockout.ts and the dev URL ?mode=knockout can start it (see main.ts).
  */
-export const SERIES_MODES: readonly SeriesMode[] = ['single', 'gp', 'loser'];
+export const SERIES_MODES: readonly SeriesMode[] = ['single', 'gp', 'loser', 'vote'];
 
 /** Phone input is untrusted: only the words in SERIES_MODES are modes (so an old saved 'knockout' falls back to the default). */
 export function sanitizeMode(x: unknown): SeriesMode | null {
@@ -171,6 +173,10 @@ export interface SeriesInfo {
   cup?: number;
   /** Sip Kart house rule on: the Cheers item is in the boxes. Optional (= off). */
   sip?: boolean;
+  /** Mirror: every track is shown (and steered) with left and right swapped. Optional (= off). */
+  mirror?: boolean;
+  /** Vote mode, stage 'between': the offered tracks, and the slots that have voted. Optional. */
+  vote?: { options: number[]; voted: number[] };
 }
 
 /** One track card for the phone menu. `img` is a small PNG data URL drawn by the host. */
@@ -273,8 +279,13 @@ export function parseSeriesInfo(m: unknown, trackCount: number): SeriesInfo | nu
   const racesDone = typeof o.racesDone === 'number' && Number.isInteger(o.racesDone) ? o.racesDone : null;
   const raceTotal = o.raceTotal === null ? null : typeof o.raceTotal === 'number' && Number.isInteger(o.raceTotal) ? o.raceTotal : undefined;
   if (racesDone === null || raceTotal === undefined) return null;
+  const v = o.vote as { options?: unknown; voted?: unknown } | null | undefined;
+  const indices = (x: unknown, count: number): number[] | null => (Array.isArray(x) && x.length <= count && x.every((i) => sanitizeTrackIndex(i, count) !== null) ? (x as number[]) : null);
+  const options = indices(v?.options, trackCount);
+  const voted = indices(v?.voted, 4);
+  const vote = options && voted ? { options, voted } : undefined;
   if (o.pending !== undefined && typeof o.pending !== 'boolean') return null;
-  return { mode, track, stage: o.stage as SeriesStage, owner, picker, racesDone, raceTotal, standings: flat, ...(wins && wins.length ? { wins } : {}), ...(bots && bots.length ? { bots } : {}), ...(o.picked ? { picked: true } : {}), ...(o.pending ? { pending: true } : {}), ...(sanitizeCup(o.cup) !== null ? { cup: o.cup as number } : {}), ...(o.sip === true ? { sip: true } : {}) };
+  return { mode, track, stage: o.stage as SeriesStage, owner, picker, racesDone, raceTotal, standings: flat, ...(wins && wins.length ? { wins } : {}), ...(bots && bots.length ? { bots } : {}), ...(o.picked ? { picked: true } : {}), ...(o.pending ? { pending: true } : {}), ...(sanitizeCup(o.cup) !== null ? { cup: o.cup as number } : {}), ...(o.sip === true ? { sip: true } : {}), ...(o.mirror === true ? { mirror: true } : {}), ...(vote ? { vote } : {}) };
 }
 
 export type ControllerToHost =
@@ -289,8 +300,8 @@ export type ControllerToHost =
   | { t: 'select'; stage: SelectStage; character?: number; kart?: number; name?: string }
   /** Menu owner only (lobby): choose the mode and/or the track. The host validates both fields. */
   /** `done: true` = the owner finished the forced pop-up (mode and, where it matters, track): the host then stops waiting for them. */
-  | { t: 'setup'; mode?: SeriesMode; track?: number; cup?: number; sip?: boolean; done?: boolean }
-  /** Loser picks: the chosen player names the next track. Ignored from anybody else. */
+  | { t: 'setup'; mode?: SeriesMode; track?: number; cup?: number; sip?: boolean; mirror?: boolean; done?: boolean }
+  /** Loser picks: the chosen player names the next track (ignored from anybody else). Vote: this player's vote. */
   | { t: 'pick'; track: number }
   /** Menu owner only: back to the menu after a race ('menu'), or finish a series now ('stop'). Anyone who may choose a track asks for the preview cards with 'cards'. */
   | { t: 'series'; act: 'menu' | 'stop' | 'cards' }
@@ -344,7 +355,7 @@ const CONTROLLER_TYPES = new Set(['hello', 'profile', 'ready', 'select', 'setup'
 const HOST_TYPES = new Set(['welcome', 'select', 'reject', 'kicked', 'lobby', 'phase', 'status', 'haptic', 'level', 'paused', 'sip', 'track', 'map', 'series', 'tracks', 'drift', 'ping', 'pong']);
 
 /** Validate a phone's `setup` message. Bad fields are dropped; returns null if nothing valid is left. */
-export function parseSetup(m: unknown, trackCount: number): { mode?: SeriesMode; track?: number; cup?: number; sip?: boolean; done?: true } | null {
+export function parseSetup(m: unknown, trackCount: number): { mode?: SeriesMode; track?: number; cup?: number; sip?: boolean; mirror?: boolean; done?: true } | null {
   if (typeof m !== 'object' || m === null) return null;
   const mode = sanitizeMode((m as { mode?: unknown }).mode);
   const track = sanitizeTrackIndex((m as { track?: unknown }).track, trackCount);
@@ -352,8 +363,10 @@ export function parseSetup(m: unknown, trackCount: number): { mode?: SeriesMode;
   const cup = sanitizeCup((m as { cup?: unknown }).cup);
   const sip = (m as { sip?: unknown }).sip;
   const hasSip = typeof sip === 'boolean';
-  if (!mode && track === null && cup === null && !hasSip && !done) return null;
-  return { ...(mode ? { mode } : {}), ...(track !== null ? { track } : {}), ...(cup !== null ? { cup } : {}), ...(hasSip ? { sip } : {}), ...(done ? { done: true as const } : {}) };
+  const mirror = (m as { mirror?: unknown }).mirror;
+  const hasMirror = typeof mirror === 'boolean';
+  if (!mode && track === null && cup === null && !hasSip && !hasMirror && !done) return null;
+  return { ...(mode ? { mode } : {}), ...(track !== null ? { track } : {}), ...(cup !== null ? { cup } : {}), ...(hasSip ? { sip } : {}), ...(hasMirror ? { mirror } : {}), ...(done ? { done: true as const } : {}) };
 }
 
 /** A phone's `select` message after validation. */

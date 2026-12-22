@@ -40,6 +40,9 @@
 .pick-tile { background: none; color: #fff; border: 0; border-radius: 10px; padding: 0.8vh 0.6vw; cursor: pointer; font: 800 clamp(11px, 1.8vh, 16px) system-ui, sans-serif; display: flex; flex-direction: column; gap: 0.4vh; align-items: center; }
 .pick-tile img { height: clamp(50px, 11vh, 110px); width: auto; border-radius: 8px; }
 .pick-tile.on { background: var(--accent); color: var(--on-accent); }
+/* Vote: one dot per vote, in the voter's colour. */
+.pick-votes { display: flex; gap: 0.4vh; justify-content: center; height: 1.6vh; margin-top: 0.5vh; }
+.pick-votes i { width: 1.6vh; height: 1.6vh; border-radius: 50%; }
 .pick-hint { margin-top: 0.8vh; color: var(--muted); font-size: clamp(11px, 1.7vh, 15px); }
 
 /* While the pick strip is up, the results box moves to the top and tightens so the strip fits below it. */

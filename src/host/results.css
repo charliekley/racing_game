@@ -142,3 +142,11 @@
   .res-row, .results-box .res-chip { opacity: var(--final-opacity, 1); }
   .res-confetti { display: none; }
 }
+
+/* Awards under the final standings (awards.ts). */
+.awards { display: flex; gap: 0.8vh; margin-top: 1.4vh; animation: awards-in 0.5s var(--delay, 0s) both; }
+.award { flex: 1; min-width: 0; padding: 1vh 1.2vh; border-radius: 10px; background: color-mix(in srgb, var(--slot-color) 30%, var(--card)); display: flex; flex-direction: column; line-height: 1.2; }
+.award small, .award span { font-size: clamp(12px, 1.9vh, 18px); }
+.award b { font-size: clamp(14px, 2.5vh, 24px); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes awards-in { from { opacity: 0; transform: translateY(1.5vh); } }
+@media (prefers-reduced-motion: reduce) { .awards { animation: none; } }

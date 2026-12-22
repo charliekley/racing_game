@@ -17,7 +17,7 @@ export class Minimap {
   private ctx = this.canvas.getContext('2d')!;
   private cache = new MapCache(() => document.createElement('canvas'));
   /** What the map shows (also what the phones are sent). */
-  readonly data: MapData;
+  data: MapData;
   /** PERF: reading clientWidth forces the browser to lay out the page (right after the HUD wrote to it), so the size is cached and refreshed only when the element is resized. */
   private cssW = 0;
   private cssH = 0;
@@ -31,6 +31,11 @@ export class Minimap {
     this.data = mapDataFromTrack(track);
     this.watcher = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.measure());
     this.watcher?.observe(this.canvas);
+  }
+
+  /** Mirror mode: the map must match the mirrored picture. */
+  setMirror(on: boolean): void {
+    if ((this.data.mirror ?? false) !== on) this.data = { ...this.data, mirror: on }; // (a new object, so the cached picture is redrawn)
   }
 
   private measure(): void {

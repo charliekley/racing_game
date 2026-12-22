@@ -12,7 +12,7 @@ import { paintItemIcon } from '../shared/itemIcons';
 import { colorHex } from '../shared/colors';
 import { PeerControllerTransport } from '../shared/net/peerTransport';
 import { LinkFailedError, RoomNotFoundError, SignalingError, type Link } from '../shared/net/transport';
-import {
+import { isOpenEnded,
   Buttons,
   PROTOCOL_VERSION,
   encodeInput,
@@ -291,7 +291,7 @@ function postMode(): PostMode {
   if (phase === 'lobby') return flow.currentStage === 'ready' ? 'choose' : 'lobby';
   if (phase !== 'results') return 'lobby';
   if (!series) return 'wait';
-  return series.stage === 'between' && series.mode === 'loser' ? 'choose' : 'wait';
+  return series.stage === 'between' && isOpenEnded(series.mode) ? 'choose' : 'wait';
 }
 
 function updatePostMode() {
@@ -361,11 +361,12 @@ const seriesMenu = new SeriesMenu({
   stop: () => link?.sendEvent({ t: 'series', act: 'stop' }),
   setCup: (cup) => link?.sendEvent({ t: 'setup', cup }),
   setSip: (sip) => link?.sendEvent({ t: 'setup', sip }),
+  setMirror: (mirror) => link?.sendEvent({ t: 'setup', mirror }),
   finish: (track) => link?.sendEvent({ t: 'setup', ...(track !== undefined ? { track } : {}), done: true }),
 });
 $('stage').appendChild(seriesMenu.root);
 
-const MODE_SHORT = { single: 'Single race', gp: 'Grand Prix', loser: 'Loser picks', knockout: 'Knockout' } as const; // (Knockout is only reachable from the dev URL)
+const MODE_SHORT = { single: 'Single race', gp: 'Grand Prix', loser: 'Loser picks', vote: 'Vote', knockout: 'Knockout' } as const; // (Knockout is only reachable from the dev URL)
 
 function nameOfSlot(slot: number | null): string {
   return lobby.find((p) => p.slot === slot)?.name ?? 'Someone';
@@ -402,7 +403,7 @@ function updateSeriesUi() {
     cardsRequestedAt = performance.now();
     link?.sendEvent({ t: 'series', act: 'cards' });
   }
-  const canStop = isOwner && s.mode === 'loser' && s.stage === 'between';
+  const canStop = isOwner && isOpenEnded(s.mode) && s.stage === 'between';
   seriesMenu.update(s, trackCards, canStop);
   // The forced pop-up: shown whenever the host is waiting for THIS phone (join, reconnect, after a race, Loser picks).
   seriesMenu.sync(forced);
@@ -425,6 +426,9 @@ function updateSeriesUi() {
     if (s.mode === 'loser') {
       const who = s.picked ? 'track chosen' : isPicker ? 'your pick' : `${nameOfSlot(s.picker)} is choosing…`;
       text.textContent = [standing, who].filter(Boolean).join(' · ');
+    } else if (s.mode === 'vote') {
+      const next = s.picked ? `next: ${trackCards?.[s.track]?.name ?? 'track chosen'}` : 'waiting for the votes';
+      text.textContent = [standing, next].filter(Boolean).join(' · ');
     } else {
       text.textContent = [race, standing].filter(Boolean).join(' · ');
     }

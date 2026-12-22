@@ -9,14 +9,15 @@
  */
 import type { SeriesInfo } from './protocol';
 
-/** 'setup' = pick the mode (and track); 'pick' = Loser picks: choose the next track. */
-export type ForcedKind = 'setup' | 'pick';
+/** 'setup' = pick the mode (and track); 'pick' = Loser picks: choose the next track; 'vote' = vote for it. */
+export type ForcedKind = 'setup' | 'pick' | 'vote';
 
 export function forcedChoice(info: SeriesInfo | null, mySlot: number | null): ForcedKind | null {
   if (!info || mySlot === null) return null;
   if (info.stage === 'menu' && info.pending === true && info.owner === mySlot) return 'setup';
   // Loser picks: the picker's pop-up closes as soon as they chose (then, like everybody, they press READY).
   if (info.stage === 'between' && info.mode === 'loser' && info.picker === mySlot && !info.picked) return 'pick';
+  if (info.stage === 'between' && info.vote && !info.picked && !info.vote.voted.includes(mySlot)) return 'vote';
   return null;
 }
 

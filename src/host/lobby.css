@@ -33,15 +33,15 @@
 
 /* --- Mode and track: one row --- */
 .right-col { display: flex; flex-direction: column; gap: 1.4vh; min-width: 0; min-height: 0; }
-.top-row { display: flex; align-items: center; justify-content: space-between; gap: 2vw; }
-.mode-panel { display: flex; align-items: center; gap: 0.8vw; min-width: 0; }
+.top-row { display: flex; align-items: center; justify-content: space-between; gap: 1vw; }
+.mode-panel { display: flex; align-items: center; gap: 0.4vw; flex: none; }
 .mode-label, .mode-note { display: none; }
 .mode-pills { display: flex; padding: 0.4vh; background: var(--card); border-radius: 10px; }
-.mode-pill { border: 0; border-radius: 8px; background: none; color: var(--muted); padding: 0.9vh 1.1vw; font: 700 clamp(13px, 2vh, 20px) var(--font); white-space: nowrap; cursor: pointer; }
+.mode-pill { border: 0; border-radius: 8px; background: none; color: var(--muted); padding: 0.9vh 0.7vw; font: 700 clamp(12px, min(2vh, 1.15vw), 20px) var(--font); white-space: nowrap; cursor: pointer; }
 .mode-pill:hover { color: var(--text); }
 .mode-pill.on { background: var(--accent); color: var(--on-accent); }
 /* Sip Kart: a switch, not a mode (the knob is drawn with ::before). */
-.sip-pill { display: flex; align-items: center; gap: 0.6em; }
+.sip-pill { display: flex; align-items: center; gap: 0.5em; padding-inline: 0.5vw; }
 .sip-pill::before { content: ''; width: 2.1em; height: 1.2em; border-radius: 99px; background: radial-gradient(circle at 0.6em 50%, #fff 0.4em, transparent 0.44em) var(--line); }
 .sip-pill.on { background: none; color: var(--text); }
 .sip-pill.on::before { background: radial-gradient(circle at 1.5em 50%, var(--on-accent) 0.4em, transparent 0.44em) var(--accent); }

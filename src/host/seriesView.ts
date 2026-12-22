@@ -16,12 +16,21 @@ export interface PodiumRow {
   wins?: number;
 }
 
+/** One title of the evening (see awards.ts). */
+export interface AwardRow {
+  title: string;
+  name: string;
+  color: string;
+  /** "9 hits" */
+  detail: string;
+}
+
 /**
  * Final standings of a series, as a table. It sits next to the 3D podium (podiumView.ts), which shows the top
  * three with their karts; this table lists EVERYONE with their points. Rows flip in from last place to first and
  * the points count up, like the scoreboard in resultsView.ts. `onDone` is the BACK TO MENU button.
  */
-export function buildPodium(container: HTMLElement, rows: PodiumRow[], title: string, onDone: () => void): void {
+export function buildPodium(container: HTMLElement, rows: PodiumRow[], title: string, onDone: () => void, awards: readonly AwardRow[] = []): void {
   const box = document.createElement('div');
   box.className = 'results-box standings-box';
 
@@ -73,6 +82,24 @@ export function buildPodium(container: HTMLElement, rows: PodiumRow[], title: st
   });
   box.appendChild(list);
 
+  if (awards.length) {
+    const row = document.createElement('div');
+    row.className = 'awards';
+    row.style.setProperty('--delay', `${timing.end.toFixed(2)}s`);
+    for (const a of awards) {
+      const card = document.createElement('div');
+      card.className = 'award';
+      card.style.setProperty('--slot-color', a.color);
+      for (const [tag, text] of [['small', a.title], ['b', a.name], ['span', a.detail]] as const) {
+        const el = document.createElement(tag);
+        el.textContent = text;
+        card.appendChild(el);
+      }
+      row.appendChild(card);
+    }
+    box.appendChild(row);
+  }
+
   const actions = document.createElement('div');
   actions.className = 'res-actions';
   actions.style.setProperty('--delay', `${(timing.end * 0.7).toFixed(2)}s`);
@@ -88,14 +115,19 @@ export function buildPodium(container: HTMLElement, rows: PodiumRow[], title: st
 }
 
 export interface PickState {
-  /** Name of the player who must choose (last place). */
-  who: string;
+  /** Loser picks: name of the player who must choose (last place). */
+  who?: string;
+  /** Heading (follows the name, if there is one). */
+  title: string;
+  /** Vote: only these tracks are on offer, and `votes` gives the colours of who voted for one. */
+  options?: readonly number[];
+  votes?: (track: number) => string[];
   cards: TrackCard[];
   /** Highlighted card (moved with the arrow keys on the TV, or by tapping a card). */
   selected: number;
 }
 
-/** The strip of track tiles shown over the results while the last-place player chooses. */
+/** The strip of track tiles shown over the results while the last-place player chooses, or everybody votes. */
 export function buildPickStrip(container: HTMLElement, st: PickState, onChoose: (i: number) => void): void {
   const box = document.createElement('div');
   box.className = 'pick-strip';
@@ -103,13 +135,14 @@ export function buildPickStrip(container: HTMLElement, st: PickState, onChoose: 
   const title = document.createElement('div');
   title.className = 'pick-title';
   const who = document.createElement('b');
-  who.textContent = st.who;
-  title.append(who, ' picks the next track');
+  who.textContent = st.who ?? '';
+  title.append(who, st.title);
   box.appendChild(title);
 
   const row = document.createElement('div');
   row.className = 'pick-row';
   st.cards.forEach((c, i) => {
+    if (st.options && !st.options.includes(i)) return;
     const tile = document.createElement('button');
     tile.type = 'button';
     tile.className = `pick-tile${i === st.selected ? ' on' : ''}`;
@@ -119,6 +152,16 @@ export function buildPickStrip(container: HTMLElement, st: PickState, onChoose: 
     const name = document.createElement('span');
     name.textContent = c.name;
     tile.append(img, name);
+    if (st.votes) {
+      const dots = document.createElement('i');
+      dots.className = 'pick-votes';
+      for (const color of st.votes(i)) {
+        const d = document.createElement('i');
+        d.style.background = color;
+        dots.appendChild(d);
+      }
+      tile.appendChild(dots);
+    }
     tile.addEventListener('click', () => onChoose(i));
     row.appendChild(tile);
   });

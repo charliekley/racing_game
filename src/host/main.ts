@@ -385,27 +385,34 @@ const modeBtns = SERIES_MODES.map((m) => {
   return b;
 });
 // Sip Kart is a switch next to the modes: it goes with any of them.
-const sipBtn = document.createElement('button');
-sipBtn.type = 'button';
-sipBtn.className = 'mode-pill sip-pill';
-sipBtn.textContent = 'Sip Kart';
-sipBtn.setAttribute('role', 'switch');
-sipBtn.addEventListener('click', () => {
-  seriesHost.setSip(!seriesHost.sip);
-  sipBtn.blur();
-});
-modePills.after(sipBtn);
+function ruleSwitch(label: string, toggle: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'mode-pill sip-pill';
+  b.textContent = label;
+  b.setAttribute('role', 'switch');
+  b.addEventListener('click', () => {
+    toggle();
+    b.blur();
+  });
+  return b;
+}
+const sipBtn = ruleSwitch('Sip Kart', () => seriesHost.setSip(!seriesHost.sip));
+const mirrorBtn = ruleSwitch('Mirror', () => seriesHost.setMirror(!seriesHost.mirror));
+modePills.after(sipBtn, mirrorBtn);
 /** Highlight the chosen mode; in Grand Prix the track panel says "all tracks" instead of one name. */
 function updateModeUi() {
   const m = seriesHost.mode;
   SERIES_MODES.forEach((mode, i) => modeBtns[i].classList.toggle('on', mode === m));
   $('mode-note').textContent = seriesHost.choosing
     ? `${seriesHost.ownerName()} is choosing on their phone…`
-    : m === 'single' ? 'One race, then back here' : m === 'gp' ? 'A cup of races, points for every place' : 'Last place picks the next track';
+    : m === 'single' ? 'One race, then back here' : m === 'gp' ? 'A cup of races, points for every place' : m === 'vote' ? 'Everybody votes for the next track' : 'Last place picks the next track';
   document.querySelector('.track-panel')!.classList.toggle('gp', m === 'gp');
   $('track-label').textContent = m === 'gp' ? 'Cup' : 'Track';
   sipBtn.classList.toggle('on', seriesHost.sip);
   sipBtn.setAttribute('aria-checked', String(seriesHost.sip));
+  mirrorBtn.classList.toggle('on', seriesHost.mirror);
+  mirrorBtn.setAttribute('aria-checked', String(seriesHost.mirror));
   trackPreview.show(track);
   if (m === 'gp') {
     // The panel shows the cup: its name, its tracks, and the picture of its first one.
@@ -572,6 +579,8 @@ function startDriving() {
   game.botDifficulty = botDifficulty;
   game.racers = racers; // RACERS: bots fill the grid up to this many karts
   game.sipKart = seriesHost.sip;
+  game.mirror = seriesHost.mirror;
+  game.stats = seriesHost.stats;
   game.knockout = seriesHost.series?.mode === 'knockout'; // Knockout: more laps, the last kart is out after every lap
   if (import.meta.env.DEV) (window as unknown as { __game?: Game }).__game = game; // debugging aid (dev server only)
   // Practice aid: /host/?give=nova (or dash, slick (the Peel), ricochet, seeker, jumble, storm, rocket, random) = endless supply of that item.

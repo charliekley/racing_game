@@ -28,6 +28,7 @@ import { buildResults, type ResultRow, type ResultsExtras } from './resultsView'
 import type { Placing } from './series';
 import { formatTime } from './raceTime';
 import type { RecordBook } from './records';
+import type { SeriesStats } from './awards';
 import { setKartDetail, type KartDetail } from '../render/kartModel';
 import { KartView } from '../render/kartView';
 import { reactionsForEvent, tailgateSide, type FaceContext } from '../render/kart/expression';
@@ -127,7 +128,7 @@ export type GamePlayers = Pick<
 
 /** HOST: somebody who follows the race from outside. Game tells it what happens; it never changes anything. */
 export interface RaceTap {
-  raceStarted(world: World, info: { track: string; laps: number; knockout: boolean; racers: { slot: number; name: string; color: number; bot: boolean; loadout: Loadout; wins: number }[] }): void;
+  raceStarted(world: World, info: { track: string; laps: number; knockout: boolean; mirror: boolean; racers: { slot: number; name: string; color: number; bot: boolean; loadout: Loadout; wins: number }[] }): void;
   /** The events of simulation step number `tick`. */
   events(tick: number, events: readonly WorldEvent[]): void;
   /** Once per rendered frame. `rate` = speed of the simulation (1 normal, 0 standing still). */
@@ -242,6 +243,10 @@ export class Game {
   tap: RaceTap | null = null;
   /** Remote screen: where the race comes from instead of the simulation (set before `start`). */
   feed: RaceFeed | null = null;
+  /** Mirror mode (set before `start`): the picture and the steering are swapped left to right, the simulation knows nothing about it. */
+  mirror = false;
+  /** Counts what everybody does, for the awards of a series (set by main.ts). */
+  stats: { current: SeriesStats } | null = null;
   /** Track records (set by main.ts); null = none are kept (tests, remote screen). */
   records: RecordBook | null = null;
   /** People whose phone dropped out in this race: the autopilot drove for them, so they set no records. */
@@ -568,6 +573,8 @@ export class Game {
       return { slot, kart: new KartView(this.scene, color, loadouts.get(slot)), chase, hud, rect: layout.views[i] };
     });
     this.botKarts = racing.filter((slot) => !slots.includes(slot)).map((slot) => ({ slot, kart: new KartView(this.scene, slotColor(slot, undefined, this.fillColors), loadouts.get(slot)) }));
+    this.pipeline.setMirror(this.mirror);
+    this.minimap.setMirror(this.pipeline.mirrored);
     this.minimap.place(feed ? FEED_MINIMAP : layout.minimap);
     this.applyViewScaling();
 
@@ -588,6 +595,7 @@ export class Game {
       track: this.track.def.name,
       laps,
       knockout: this.knockout,
+      mirror: this.mirror,
       racers: racing.map((slot) => ({
         slot,
         name: this.players.slots.slots[slot]?.name ?? this.botRoster.get(slot)?.name ?? `P${slot + 1}`,
@@ -661,7 +669,9 @@ export class Game {
       const auto = this.bots.input(this.world, slot);
       return { ...auto, buttons: auto.buttons & ~Buttons.ITEM };
     }
-    return this.players.inputFor(slot);
+    const input = this.players.inputFor(slot);
+    // Mirror: the driver sees left and right swapped, the simulation does not.
+    return this.pipeline.mirrored ? { ...input, steer: -input.steer } : input;
   }
 
   /** Called every animation frame while a race is on screen. */
@@ -1212,6 +1222,7 @@ export class Game {
   }
 
   private handleEvents(events: WorldEvent[]): void {
+    this.stats?.current.record(events);
     // AUDIO: one call turns every event into sounds (mapping lives in src/audio/mapping.ts).
     this.audio?.handleEvents(events, { isHuman: (s) => this.isOurs(s), totalLaps: this.world.race?.totalLaps ?? this.track.def.laps });
     for (const e of events) {
@@ -1415,7 +1426,7 @@ export class Game {
     if (!this.records || this.devItem !== null) return;
     const people = rows.filter((r) => this.players.slots.slots[r.slot!]?.owner.kind === 'phone' && !this.helped.has(r.slot!));
     const { name, laps } = this.track.def;
-    const fresh = this.records.submit({ name, laps, length: this.track.length }, people.map((row) => {
+    const fresh = this.records.submit({ name: this.mirror ? `${name} (mirror)` : name, laps, length: this.track.length }, people.map((row) => {
       const r = race.racers.get(row.slot!)!;
       return { name: row.name, bestLap: r.lapTimes.length ? Math.min(...r.lapTimes) : null, raceTime: r.finished && race.totalLaps === laps ? r.finishTime : null };
     }));
@@ -1432,7 +1443,7 @@ export class Game {
       const r = race.racers.get(slot)!;
       const p = this.players.slots.slots[slot];
       const best = r.lapTimes.length ? Math.min(...r.lapTimes) : Infinity;
-      const loadout = sanitizeLoadout(p?.loadout);
+      const loadout = sanitizeLoadout(p?.loadout ?? this.botRoster.get(slot)?.loadout);
       const row: ResultRow = {
         slot,
         place: r.place ?? 0,

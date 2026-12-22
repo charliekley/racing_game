@@ -12,7 +12,7 @@ describe('screen messages', () => {
   });
 
   it('accepts a race and refuses broken ones', () => {
-    expect(parseRace(race)).toEqual({ id: 7, track: 'X', laps: 3, knockout: false, racers: race.racers });
+    expect(parseRace(race)).toEqual({ id: 7, track: 'X', laps: 3, knockout: false, mirror: false, racers: race.racers });
     const bad = [
       null, { ...race, id: -1 }, { ...race, laps: 0 }, { ...race, track: 5 }, { ...race, racers: [] }, { ...race, racers: [racer, racer] },
       { ...race, racers: [{ ...racer, slot: 99 }] }, { ...race, racers: [{ ...racer, loadout: { character: 99, kart: 0 } }] }, { ...race, racers: new Array(17).fill(racer) },

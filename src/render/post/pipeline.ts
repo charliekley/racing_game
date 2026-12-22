@@ -17,6 +17,9 @@
  *                     Hardware MSAA of a half-float target is very expensive on integrated
  *                     GPUs (every view is resolved separately); this costs a fraction of it.
  *
+ * MIRROR mode is done here too: the composite pass reads every viewport from right to left, so the whole 3D
+ * world (karts, tracks, signs) needs no mirrored version. The game swaps the steering to match.
+ *
  * Usage per frame:   beginFrame();  renderView(...) once per viewport;  endFrame();
  */
 import * as THREE from 'three';
@@ -128,6 +131,7 @@ const COMPOSITE_FRAG = /* glsl */ `
   uniform float exposure;
   uniform vec4 views[4];   // viewport rectangles in drawing-buffer pixels (x, y, w, h)
   uniform int viewCount;
+  uniform float mirror;    // 1 = swap left and right inside every viewport
   varying vec2 vUv;
 
   #ifdef LDR_OUT
@@ -144,7 +148,19 @@ const COMPOSITE_FRAG = /* glsl */ `
   #endif
 
   void main() {
-    vec3 c = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * bloomStrength;
+    vec2 p = gl_FragCoord.xy;
+    vec2 uv = vUv;
+    if (mirror > 0.5) {
+      for (int i = 0; i < 4; i++) {
+        if (i >= viewCount) break;
+        vec4 r = views[i];
+        if (p.x >= r.x && p.x < r.x + r.z && p.y >= r.y && p.y < r.y + r.w) {
+          uv.x = vUv.x * (2.0 * r.x + r.z - p.x) / p.x; // (vUv.x / p.x = one pixel)
+          break;
+        }
+      }
+    }
+    vec3 c = texture2D(tScene, uv).rgb + texture2D(tBloom, uv).rgb * bloomStrength;
 
     // Colour grade (in linear light, before tone mapping).
     float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -161,7 +177,6 @@ const COMPOSITE_FRAG = /* glsl */ `
 
     // Vignette: darken towards the corners of the viewport this pixel belongs to
     // (each split-screen view gets its own, not one big one over the whole window).
-    vec2 p = gl_FragCoord.xy;
     for (int i = 0; i < 4; i++) {
       if (i >= viewCount) break;
       vec4 r = views[i];
@@ -230,6 +245,7 @@ export class RenderPipeline {
   /** How many of `views` were drawn this frame. */
   private viewCount = 0;
   private supported: boolean;
+  private wantMirror = false;
 
   private readonly brightMat: THREE.ShaderMaterial;
   private readonly downMat: THREE.ShaderMaterial;
@@ -265,6 +281,7 @@ export class RenderPipeline {
       exposure: { value: 1 },
       views: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
       viewCount: { value: 0 },
+      mirror: { value: 0 },
     }, { toneMapped: true });
     this.fxaaMat = passMaterial(FXAA_FRAG, { tColor: { value: null }, texel: { value: new THREE.Vector2() } });
     this.applyQualityDefines();
@@ -274,7 +291,19 @@ export class RenderPipeline {
 
   /** True when frames go through the HDR target (post-processing on and supported). */
   get active(): boolean {
-    return this.q.post && this.supported;
+    return (this.q.post || this.wantMirror) && this.supported; // (mirroring happens in the composite pass, so it needs the pipeline)
+  }
+
+  /** Is the picture mirrored? (False on a GPU that cannot do it: then the steering must not be swapped either.) */
+  get mirrored(): boolean {
+    return this.wantMirror && this.supported;
+  }
+
+  setMirror(on: boolean): void {
+    if (on === this.wantMirror) return;
+    this.wantMirror = on;
+    this.compositeMat.uniforms.mirror.value = on ? 1 : 0;
+    this.setQuality(this.q); // (Low has no pipeline of its own: build or drop its pictures)
   }
 
   /** FXAA is used whenever the post pipeline is on and the preset asks for it. */

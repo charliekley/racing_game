@@ -120,6 +120,7 @@ function showRace() {
   game.audio = audio;
   game.feed = race;
   game.knockout = race.setup.knockout;
+  game.mirror = race.setup.mirror;
   game.setTrack(def);
   game.start(views);
   shown = key;

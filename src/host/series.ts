@@ -12,7 +12,7 @@
  *   loser  - after each race the last-place HUMAN picks the next track; the menu
  *            owner (P1) ends the series with STOP. Points are kept like in a GP.
  */
-import { sanitizeMode, sanitizeTrackIndex, SERIES_MODES, type SeriesMode } from '../shared/protocol';
+import { sanitizeMode, isOpenEnded, sanitizeTrackIndex, SERIES_MODES, type SeriesMode } from '../shared/protocol';
 
 export { sanitizeMode, sanitizeTrackIndex, SERIES_MODES };
 export type { SeriesMode };
@@ -22,6 +22,7 @@ export const MODE_NAMES: Record<SeriesMode, string> = {
   single: 'Single race',
   gp: 'Grand Prix',
   loser: 'Loser picks',
+  vote: 'Vote',
   knockout: 'Knockout',
 };
 
@@ -105,9 +106,9 @@ export class Series {
     return this.mode === 'gp' ? this.order.length : null;
   }
 
-  /** Points are kept in Grand Prix and Loser-picks (a single race or a Knockout has no standings). */
+  /** Points are kept in Grand Prix, Loser picks and Vote (a single race or a Knockout has no standings). */
   get scoring(): boolean {
-    return this.mode === 'gp' || this.mode === 'loser';
+    return this.mode === 'gp' || isOpenEnded(this.mode);
   }
 
   /** Points a slot earned in the last race. */

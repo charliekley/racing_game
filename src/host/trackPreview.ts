@@ -128,12 +128,15 @@ export class TrackPreview {
   }
   show(def: TrackDef): void {
     const entry = this.entry(def);
+    const changed = this.nameEl.textContent !== def.name;
     this.nameEl.textContent = def.name;
     const best = this.records?.get({ name: def.name, laps: def.laps, length: entry.length }).lap;
     this.metaEl.textContent = `${def.laps} laps · ${(entry.length / 1000).toFixed(1)} km${best ? `\nBest lap ${formatTime(best.time)} ${best.name}` : ''}`;
-    this.nameEl.classList.remove('swap');
-    void this.nameEl.offsetWidth; // restart the little pop animation
-    this.nameEl.classList.add('swap');
+    if (changed) {
+      this.nameEl.classList.remove('swap');
+      void this.nameEl.offsetWidth; // restart the little fade-in
+      this.nameEl.classList.add('swap');
+    }
     const shot = this.shots.get(def.name);
     if (this.shotEl) {
       if (shot && this.shotEl.src !== shot) this.shotEl.src = shot;
